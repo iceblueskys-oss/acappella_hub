@@ -418,9 +418,10 @@
     body.invert-mode { background: #000000; }
     body.invert-mode .sheet-wrapper { filter: invert(0.92) hue-rotate(180deg) brightness(0.95); }
 
-    body.audio-on main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 58px); }
+    body.audio-on main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 98px); }
 
     #audioBar {
+      flex-wrap: wrap;
       position: fixed;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
       left: 50%;
@@ -534,6 +535,56 @@
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
+    /* 재생 위치 조절 줄 (현재 시간 · 슬라이더 · 전체 길이) */
+    .audio-seek-row {
+      flex: 1 0 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 2px;
+    }
+    #audioDurText {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 28px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    #audioSeek {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      --seek-pct: 0%;
+      touch-action: none;
+    }
+    #audioSeek:disabled { opacity: 0.4; cursor: default; }
+    #audioSeek::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(to right, var(--text-gold) var(--seek-pct), rgba(255, 255, 255, 0.22) var(--seek-pct));
+    }
+    #audioSeek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -8.5px;
+      border-radius: 50%;
+      background: var(--text-gold);
+      border: 2px solid #0b0c10;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+    }
+    #audioSeek::-moz-range-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+    #audioSeek::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--text-gold); }
+    #audioSeek::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--text-gold); border: 2px solid #0b0c10; }
+
     #audioRateBtn {
       font-size: 9px;
       font-weight: 700;
@@ -941,6 +992,12 @@
     </button>
 
     <div id="audioBar">
+      <div class="audio-seek-row" id="audioSeekRow" style="display:none;">
+        <span id="audioTimeText">0:00</span>
+        <input type="range" id="audioSeek" min="0" max="0" step="any" value="0" disabled aria-label="재생 위치" />
+        <span id="audioDurText">0:00</span>
+      </div>
+
       <button id="audioPlayBtn" title="재생/일시정지">
         <svg id="playIconSvg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg>
       </button>
@@ -953,12 +1010,11 @@
       </button>
 
       <div class="audio-side-tools">
-        <span id="audioTimeText">0:00</span>
         <button id="audioRateBtn">1.0x</button>
       </div>
       
       <button id="closeAudioBtn" style="border: none; background: transparent; padding: 2px 4px; color: var(--text-secondary); font-size: 12px;" title="플레이어 닫기">✕</button>
-      <audio id="guideAudioElement" preload="none"></audio>
+      <audio id="guideAudioElement" preload="metadata"></audio>
     </div>
   </div>
 
@@ -2461,10 +2517,12 @@
 
         audioBar.classList.add('show');
         audioPlayBtn.style.display = 'inline-flex';
+        document.getElementById('audioSeekRow').style.display = 'flex';
         const defaultPart = activeParts.includes('ALL') ? 'ALL' : activeParts[0];
         switchPartTrack(defaultPart, false);
       } else {
         audioPlayBtn.style.display = 'none';
+        document.getElementById('audioSeekRow').style.display = 'none';
         guideAudio.pause();
         if (!song.youtubeUrl) {
           audioBar.classList.remove('show');
@@ -2480,15 +2538,25 @@
 
       const rawUrl = currentSongPartAudios[part];
       const audioUrl = resolvePlayableAudioUrl(rawUrl);
-      if (audioUrl) {
-        const prevTime = guideAudio.currentTime;
-        const isPlaying = !guideAudio.paused;
+      if (!audioUrl) return;
+
+      // 파트를 누르면 항상 처음부터 재생합니다. (같은 파트를 다시 눌러도 처음부터 다시 시작)
+      if (guideAudio.getAttribute('src') === audioUrl) {
+        guideAudio.currentTime = 0;
+      } else {
         guideAudio.src = audioUrl;
-        guideAudio.currentTime = prevTime;
-        if (autoPlay || isPlaying) {
-          guideAudio.play();
-          playIconSvg.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        resetSeekUI();
+      }
+
+      if (autoPlay) {
+        const playing = guideAudio.play();
+        playIconSvg.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        if (playing && playing.catch) {
+          playing.catch(() => { playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>'; });
         }
+      } else {
+        guideAudio.pause();
+        playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>';
       }
     }
 
@@ -2503,12 +2571,58 @@
       }
     };
 
+    // ⏱ 재생 위치 조절 (슬라이더를 끌거나 눌러서 원하는 위치로 이동)
+    const audioSeek = document.getElementById('audioSeek');
+    const audioDurText = document.getElementById('audioDurText');
+    let isSeeking = false;
+
+    function fmtTime(sec) {
+      const t = Math.max(0, Math.floor(sec || 0));
+      return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    }
+    function paintSeek() {
+      const max = parseFloat(audioSeek.max) || 0;
+      const pct = max ? Math.min(100, (parseFloat(audioSeek.value) / max) * 100) : 0;
+      audioSeek.style.setProperty('--seek-pct', `${pct}%`);
+    }
+    function resetSeekUI() {
+      isSeeking = false;
+      audioSeek.max = 0;
+      audioSeek.value = 0;
+      audioSeek.disabled = true;
+      audioTimeText.textContent = '0:00';
+      audioDurText.textContent = '0:00';
+      paintSeek();
+    }
+    function syncDuration() {
+      const d = guideAudio.duration;
+      if (isFinite(d) && d > 0) {
+        audioSeek.max = d;
+        audioSeek.disabled = false;
+        audioDurText.textContent = fmtTime(d);
+        paintSeek();
+      }
+    }
+    guideAudio.onloadedmetadata = syncDuration;
+    guideAudio.ondurationchange = syncDuration;
+
     guideAudio.ontimeupdate = () => {
-      const cur = Math.floor(guideAudio.currentTime);
-      const m = Math.floor(cur / 60);
-      const s = String(cur % 60).padStart(2, '0');
-      audioTimeText.textContent = `${m}:${s}`;
+      audioTimeText.textContent = fmtTime(guideAudio.currentTime);
+      if (!isSeeking) {
+        audioSeek.value = guideAudio.currentTime;
+        paintSeek();
+      }
     };
+
+    audioSeek.addEventListener('input', () => {
+      isSeeking = true;
+      audioTimeText.textContent = fmtTime(audioSeek.value);
+      paintSeek();
+    });
+    audioSeek.addEventListener('change', () => {
+      guideAudio.currentTime = parseFloat(audioSeek.value) || 0;
+      isSeeking = false;
+    });
 
     guideAudio.onended = () => {
       playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>';
