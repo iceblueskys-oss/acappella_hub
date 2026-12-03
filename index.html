@@ -1342,28 +1342,51 @@
       "C5": 523.25, "C#5": 554.37, "D5": 587.33, "EB5": 622.25, "E5": 659.25
     };
 
-    function playNote(noteName) {
+    // when: 재생 시작 시각(AudioContext 시간, 생략하면 바로), dur: 길이(초), vol: 음량, sustain: 길게 유지했다가 끝에서 줄임
+    function playNote(noteName, when, dur = 1.8, vol = 0.35, sustain = false) {
       if (!noteName) return;
       const clean = noteName.trim().toUpperCase();
       const freq = noteFrequencies[clean];
       if (!freq) return;
 
       const ctx = getAudioContext();
+      const t0 = (typeof when === 'number') ? when : ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.setValueAtTime(freq, t0);
 
-      gain.gain.setValueAtTime(0.001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.8);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.04);
+      if (sustain) {
+        gain.gain.setValueAtTime(vol, Math.max(t0 + 0.05, t0 + dur - 0.5));
+      }
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start();
-      osc.stop(ctx.currentTime + 1.8);
+      osc.start(t0);
+      osc.stop(t0 + dur);
+    }
+
+    // 🎼 첫음 듣기: 베이스부터 소프라노까지 한 음씩 쌓아 올린 뒤, 모든 음을 함께 잠시 울립니다.
+    const FIRST_NOTE_ORDER = ['B', 'BAR', 'T', 'A', 'S'];
+    const FIRST_NOTE_STEP_SEC = 0.8;
+    const FIRST_NOTE_HOLD_SEC = 2.2;
+    function playFirstNotes() {
+      if (!currentSong) return;
+      const notes = FIRST_NOTE_ORDER.map(p => currentSong.notes?.[p]).filter(n => n && noteFrequencies[n.trim().toUpperCase()]);
+      if (notes.length === 0) return;
+      const ctx = getAudioContext();
+      const start = ctx.currentTime + 0.08;
+      const end = start + (notes.length - 1) * FIRST_NOTE_STEP_SEC + FIRST_NOTE_HOLD_SEC;
+      const vol = Math.min(0.35, 0.9 / notes.length);
+      notes.forEach((n, i) => {
+        const t = start + i * FIRST_NOTE_STEP_SEC;
+        playNote(n, t, end - t, vol, true);
+      });
     }
 
     function initPitchSelectOptions() {
@@ -2057,6 +2080,17 @@
           pitchBar.appendChild(btn);
         }
       });
+
+      if (hasAnyPitch) {
+        const chordBtn = document.createElement('button');
+        chordBtn.className = 'btn-gold';
+        chordBtn.id = 'firstNotesBtn';
+        chordBtn.style.cssText = 'padding: 2px 8px; font-size: 10.5px; margin-right: 4px; min-height: 26px;';
+        chordBtn.title = '베이스부터 소프라노까지 첫 음을 차례로 쌓아서 듣기';
+        chordBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg><span>첫음 듣기</span>';
+        chordBtn.onclick = playFirstNotes;
+        pitchBar.insertBefore(chordBtn, pitchBar.firstChild);
+      }
 
       if (!hasAnyPitch) {
         const hint = document.createElement('span');
