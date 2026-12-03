@@ -2731,11 +2731,28 @@
     let initialZoomScale = 1.0;
     let isPinching = false;
     let pinchCooldown = false;
+    let pinchFocus = { fx: 0.5, fy: 0, midX: 0, midY: 0 };
+    let pinchScaleRaf = 0;
 
     function getTouchDistance(e) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       return Math.hypot(dx, dy);
+    }
+
+    // 핀치가 끝나면: 임시 변환을 풀고 새 배율로 한 번만 다시 그린 뒤, 손가락 가운데 지점이 그대로 보이도록 스크롤을 맞춥니다.
+    function commitPinchZoom() {
+      if (pinchScaleRaf) { cancelAnimationFrame(pinchScaleRaf); pinchScaleRaf = 0; }
+      sheetCard.style.transform = '';
+      sheetCard.style.transformOrigin = '';
+      sheetCard.style.willChange = '';
+      const { fx, fy, midX, midY } = pinchFocus;
+      renderCurrentPage(currentPageNum);
+      setTimeout(() => {
+        const rect = sheetCard.getBoundingClientRect();
+        viewerMain.scrollLeft += (rect.left + fx * rect.width) - midX;
+        viewerMain.scrollTop += (rect.top + fy * rect.height) - midY;
+      }, 220);
     }
 
     viewerMain.addEventListener('touchstart', (e) => {
@@ -2745,6 +2762,16 @@
         isPinching = true;
         initialPinchDist = getTouchDistance(e);
         initialZoomScale = zoomScale;
+        // 핀치 중에는 악보를 다시 그리지 않고 CSS 변환(GPU)으로만 확대/축소해서 떨림을 없앱니다.
+        // 두 손가락의 가운데 지점을 기준으로 늘어나게 하고, 손을 떼면 그때 한 번만 선명하게 다시 그립니다.
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const rect = sheetCard.getBoundingClientRect();
+        const fx = rect.width ? Math.min(Math.max((midX - rect.left) / rect.width, 0), 1) : 0.5;
+        const fy = rect.height ? Math.min(Math.max((midY - rect.top) / rect.height, 0), 1) : 0;
+        pinchFocus = { fx, fy, midX, midY };
+        sheetCard.style.transformOrigin = `${fx * 100}% ${fy * 100}%`;
+        sheetCard.style.willChange = 'transform';
       } else if (e.touches.length === 1) {
         isPinching = false;
         touchStartX = e.touches[0].clientX;
@@ -2764,11 +2791,10 @@
         zoomScale = targetZoom;
         updateZoomDisplay();
 
-        if (!pinchCooldown) {
-          pinchCooldown = true;
-          requestAnimationFrame(() => {
-            renderCurrentPage(currentPageNum);
-            pinchCooldown = false;
+        if (!pinchScaleRaf) {
+          pinchScaleRaf = requestAnimationFrame(() => {
+            pinchScaleRaf = 0;
+            sheetCard.style.transform = `scale(${zoomScale / initialZoomScale})`;
           });
         }
       }
@@ -2779,7 +2805,7 @@
 
       if (e.touches.length < 2) {
         if (isPinching) {
-          renderCurrentPage(currentPageNum);
+          commitPinchZoom();
         }
         isPinching = false;
         initialPinchDist = 0;
