@@ -1386,6 +1386,13 @@
     };
 
     // when: 재생 시작 시각(AudioContext 시간, 생략하면 바로), dur: 길이(초), vol: 음량, sustain: 길게 유지했다가 끝에서 줄임
+    // 오디오가 아직 깨어나는 중(suspended)이어도 확실히 소리 나도록, 깨운 뒤에 재생합니다. (건반·파트 버튼 미리듣기용)
+    function playNoteReady(noteName) {
+      const ctx = getAudioContext();
+      if (ctx.state === 'running') { playNote(noteName, undefined, 1.4, 0.45); return; }
+      ctx.resume().then(() => playNote(noteName, undefined, 1.4, 0.45)).catch(() => playNote(noteName, undefined, 1.4, 0.45));
+    }
+
     function playNote(noteName, when, dur = 1.8, vol = 0.35, sustain = false) {
       if (!noteName) return;
       const clean = noteName.trim().toUpperCase();
@@ -1468,11 +1475,11 @@
         if (!k) return;
         const sel = pianoSelectEl(pianoPart);
         sel.value = k.dataset.note;
-        playNote(k.dataset.note);
+        playNoteReady(k.dataset.note);
         syncPianoPicker(false);
       });
       document.querySelectorAll('.pitch-pick').forEach(btn => {
-        btn.addEventListener('click', () => { pianoPart = btn.dataset.part; syncPianoPicker(true); const n = pianoSelectEl(pianoPart).value; if (n) playNote(n); });
+        btn.addEventListener('click', () => { pianoPart = btn.dataset.part; syncPianoPicker(true); const n = pianoSelectEl(pianoPart).value; if (n) playNoteReady(n); });
       });
       document.getElementById('pianoClearBtn').addEventListener('click', () => {
         pianoSelectEl(pianoPart).value = '';
@@ -2651,9 +2658,64 @@
     let currentSongPartAudios = {};
     let activePartTab = '';
 
+
+    // ⚡ 음원 미리 받기: 드라이브 API는 요청할 때마다 응답이 0.8초 안팎 걸려서, 재생을 누른 뒤에야 받으면 한참 기다리게 됩니다.
+    // 곡을 열면 파트별 음원을 미리 내려받아 기기에 저장해 두고(다음부터는 즉시/오프라인 재생), 파트를 누르면 저장본으로 바로 재생합니다.
+    const audioBlobUrls = new Map();
+    function audioCacheKey(rawUrl) { return 'audio_' + (extractDriveFileId(rawUrl) || rawUrl); }
+    function guessAudioMime(type, rawUrl) {
+      const t = (type || '').toLowerCase();
+      if (t.includes('m4a') || t.includes('mp4') || t.includes('aac')) return 'audio/mp4';
+      if (t.includes('mpeg') || t.includes('mp3')) return 'audio/mpeg';
+      if (t.includes('wav')) return 'audio/wav';
+      if (t.includes('ogg')) return 'audio/ogg';
+      return t.startsWith('audio/') ? t : 'audio/mpeg';
+    }
+    async function getAudioBlobUrl(rawUrl) {
+      const key = audioCacheKey(rawUrl);
+      if (audioBlobUrls.has(key)) return audioBlobUrls.get(key);
+      let rec = await getStoredItem('pdf_cache', key);
+      if (!rec || !rec.data) {
+        const res = await fetch(resolvePlayableAudioUrl(rawUrl));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const ct = res.headers.get('content-type') || '';
+        const data = await res.arrayBuffer();
+        if (data.byteLength < 100 || ct.toLowerCase().includes('text/html')) throw new Error('오디오가 아닌 응답');
+        rec = { id: key, data, type: ct };
+        await putStored('pdf_cache', rec);
+      }
+      const url = URL.createObjectURL(new Blob([rec.data], { type: guessAudioMime(rec.type, rawUrl) }));
+      audioBlobUrls.set(key, url);
+      return url;
+    }
+    let audioPrefetchToken = 0;
+    async function prefetchSongAudios(parts, firstPart) {
+      const token = ++audioPrefetchToken;
+      const order = [firstPart, ...Object.keys(parts).filter(p => p !== firstPart)].filter(p => parts[p]);
+      for (const p of order) {
+        if (token !== audioPrefetchToken) return; // 다른 곡으로 넘어갔으면 중단
+        try {
+          const rawUrl = parts[p];
+          const key = audioCacheKey(rawUrl);
+          const blobUrl = await getAudioBlobUrl(rawUrl);
+          // 아직 재생 전이고 같은 음원이 스트리밍 주소로 물려 있으면 저장본으로 바꿔 둡니다.
+          if (guideAudio.dataset.key === key && guideAudio.paused && guideAudio.currentTime === 0 && guideAudio.getAttribute('src') !== blobUrl) {
+            guideAudio.src = blobUrl;
+          }
+        } catch (e) {
+          console.warn(`[${p}] 음원 미리받기 실패:`, e.message);
+        }
+      }
+    }
+
     function loadSongAudioTracks(song) {
       currentSongPartAudios = {};
       partTabSelector.innerHTML = '';
+      audioPrefetchToken++;
+      guideAudio.removeAttribute('src');
+      delete guideAudio.dataset.key;
+      audioBlobUrls.forEach(u => URL.revokeObjectURL(u));
+      audioBlobUrls.clear();
 
       const availableParts = song.partAudioUrls || {};
       const partsOrder = ['ALL', 'S', 'A', 'T', 'BAR', 'B'];
@@ -2675,6 +2737,7 @@
         document.getElementById('audioSeekRow').style.display = 'flex';
         const defaultPart = activeParts.includes('ALL') ? 'ALL' : activeParts[0];
         switchPartTrack(defaultPart, false);
+        prefetchSongAudios(currentSongPartAudios, defaultPart);
       } else {
         audioPlayBtn.style.display = 'none';
         document.getElementById('audioSeekRow').style.display = 'none';
@@ -2692,15 +2755,23 @@
       });
 
       const rawUrl = currentSongPartAudios[part];
-      const audioUrl = resolvePlayableAudioUrl(rawUrl);
-      if (!audioUrl) return;
+      const streamUrl = resolvePlayableAudioUrl(rawUrl);
+      if (!streamUrl) return;
+      const key = audioCacheKey(rawUrl);
 
       // 파트를 누르면 항상 처음부터 재생합니다. (같은 파트를 다시 눌러도 처음부터 다시 시작)
-      if (guideAudio.getAttribute('src') === audioUrl) {
+      // 미리 받아 둔 저장본이 있으면 그것으로 즉시 재생하고, 없으면 기존처럼 스트리밍합니다.
+      if (guideAudio.dataset.key === key && guideAudio.getAttribute('src')) {
         guideAudio.currentTime = 0;
       } else {
-        guideAudio.src = audioUrl;
+        guideAudio.dataset.key = key;
+        guideAudio.src = audioBlobUrls.get(key) || streamUrl;
         resetSeekUI();
+        if (!audioBlobUrls.has(key)) {
+          getAudioBlobUrl(rawUrl).then(u => {
+            if (guideAudio.dataset.key === key && guideAudio.paused && guideAudio.currentTime === 0) guideAudio.src = u;
+          }).catch(() => {});
+        }
       }
 
       if (autoPlay) {
@@ -3172,6 +3243,9 @@
       appMenuModal.classList.remove('open');
       if (currentSong) {
         await deleteStored('pdf_cache', `file_${currentSong.driveId || currentSong.url}`);
+        for (const u of Object.values(currentSong.partAudioUrls || {})) {
+          try { await deleteStored('pdf_cache', audioCacheKey(u)); } catch (e) {}
+        }
       }
       const url = new URL(window.location.href);
       url.searchParams.set('t', Date.now());
