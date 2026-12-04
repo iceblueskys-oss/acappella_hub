@@ -742,6 +742,18 @@
     .pitch-edit-card span { font-size: 9px; font-weight: 800; }
     .pitch-edit-card select { width: 100%; font-size: 11.5px; font-weight: 700; padding: 4px 0; text-align: center; }
 
+    .pitch-pick { cursor: pointer; color: inherit; font: inherit; min-height: 46px; }
+    .pitch-pick span { color: var(--pc); }
+    .pitch-pick .pp-val { font-size: 13px; font-weight: 800; color: #fff; }
+    .pitch-pick.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc) inset; background: #15171f; }
+    .piano-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary); margin-top: 6px; }
+    .piano-head button { padding: 2px 10px; font-size: 11px; min-height: 24px; }
+    .piano-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #0c0d13; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 6px 4px 4px; margin-top: 4px; }
+    .piano { position: relative; height: 112px; display: flex; }
+    .pk-white { flex: 0 0 34px; height: 112px; background: #f4f4f6; border: 1px solid #9aa0ad; border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 9px; font-weight: 700; color: #555; cursor: pointer; box-sizing: border-box; }
+    .pk-black { position: absolute; top: 0; width: 22px; height: 68px; background: #1b1c22; border: 1px solid #000; border-radius: 0 0 4px 4px; cursor: pointer; z-index: 2; box-sizing: border-box; }
+    .pk-white.sel { background: var(--pc, #d4af37); color: #000; }
+    .pk-black.sel { background: var(--pc, #d4af37); }
     .part-audio-edit-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -1075,14 +1087,19 @@
       </div>
 
       <div class="form-group">
-        <label>파트별 첫 음 지정</label>
+        <label>파트별 첫 음 지정 (파트를 누른 뒤 건반을 눌러 고르세요)</label>
         <div class="pitch-slot-container">
-          <div class="pitch-edit-card"><span style="color: var(--sop-accent);">SOP</span><select id="curQuickS"></select></div>
-          <div class="pitch-edit-card"><span style="color: var(--alto-accent);">ALT</span><select id="curQuickA"></select></div>
-          <div class="pitch-edit-card"><span style="color: var(--tenor-accent);">TEN</span><select id="curQuickT"></select></div>
-          <div class="pitch-edit-card"><span style="color: var(--bari-accent);">BAR</span><select id="curQuickBAR"></select></div>
-          <div class="pitch-edit-card"><span style="color: var(--bass-accent);">BAS</span><select id="curQuickB"></select></div>
+          <button type="button" class="pitch-edit-card pitch-pick" data-part="S" style="--pc: var(--sop-accent);"><span>SOP</span><b class="pp-val">—</b></button>
+          <button type="button" class="pitch-edit-card pitch-pick" data-part="A" style="--pc: var(--alto-accent);"><span>ALT</span><b class="pp-val">—</b></button>
+          <button type="button" class="pitch-edit-card pitch-pick" data-part="T" style="--pc: var(--tenor-accent);"><span>TEN</span><b class="pp-val">—</b></button>
+          <button type="button" class="pitch-edit-card pitch-pick" data-part="BAR" style="--pc: var(--bari-accent);"><span>BAR</span><b class="pp-val">—</b></button>
+          <button type="button" class="pitch-edit-card pitch-pick" data-part="B" style="--pc: var(--bass-accent);"><span>BAS</span><b class="pp-val">—</b></button>
         </div>
+        <div style="display:none;">
+          <select id="curQuickS"></select><select id="curQuickA"></select><select id="curQuickT"></select><select id="curQuickBAR"></select><select id="curQuickB"></select>
+        </div>
+        <div class="piano-head"><span id="pianoHint">SOP 음을 건반에서 고르세요</span><button type="button" id="pianoClearBtn">지우기</button></div>
+        <div class="piano-wrap" id="pianoWrap"><div class="piano" id="pianoKeys"></div></div>
       </div>
 
       <div class="form-group">
@@ -1411,6 +1428,74 @@
       notes.forEach((n, i) => {
         playNote(n, start + i * FIRST_NOTE_STEP_SEC, FIRST_NOTE_DUR_SEC, 0.4, false);
       });
+    }
+
+
+    // 🎹 건반으로 파트별 첫 음 고르기
+    let pianoPart = 'S';
+    const PIANO_PART_LABEL = { S: 'SOP', A: 'ALT', T: 'TEN', BAR: 'BAR', B: 'BAS' };
+    const PIANO_PART_COLOR = { S: 'var(--sop-accent)', A: 'var(--alto-accent)', T: 'var(--tenor-accent)', BAR: 'var(--bari-accent)', B: 'var(--bass-accent)' };
+    const PIANO_PART_START = { S: 'C4', A: 'G3', T: 'C3', BAR: 'G2', B: 'C2' };
+    const PIANO_WHITE_W = 34;
+    function pianoSelectEl(part) { return document.getElementById('curQuick' + part); }
+
+    function initPianoPicker() {
+      const keys = document.getElementById('pianoKeys');
+      if (!keys || keys.childElementCount) return;
+      const wn = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+      const bk = { C: 'C#', D: 'Eb', F: 'F#', G: 'Ab', A: 'Bb' };
+      let wi = 0;
+      for (let o = 2; o <= 5; o++) {
+        wn.forEach(n => {
+          const white = n + o;
+          if (!availableNotes.includes(white)) return;
+          const w = document.createElement('div');
+          w.className = 'pk-white'; w.dataset.note = white; w.textContent = n === 'C' ? white : '';
+          keys.appendChild(w);
+          const black = bk[n] ? bk[n] + o : null;
+          if (black && availableNotes.includes(black)) {
+            const b = document.createElement('div');
+            b.className = 'pk-black'; b.dataset.note = black;
+            b.style.left = ((wi + 1) * PIANO_WHITE_W - 11) + 'px';
+            keys.appendChild(b);
+          }
+          wi++;
+        });
+      }
+      keys.style.width = (wi * PIANO_WHITE_W) + 'px';
+      keys.addEventListener('click', (e) => {
+        const k = e.target.closest('[data-note]');
+        if (!k) return;
+        const sel = pianoSelectEl(pianoPart);
+        sel.value = k.dataset.note;
+        playNote(k.dataset.note);
+        syncPianoPicker(false);
+      });
+      document.querySelectorAll('.pitch-pick').forEach(btn => {
+        btn.addEventListener('click', () => { pianoPart = btn.dataset.part; syncPianoPicker(true); const n = pianoSelectEl(pianoPart).value; if (n) playNote(n); });
+      });
+      document.getElementById('pianoClearBtn').addEventListener('click', () => {
+        pianoSelectEl(pianoPart).value = '';
+        syncPianoPicker(false);
+      });
+    }
+
+    // 선택값(숨겨진 select)을 화면의 파트 버튼·건반에 반영합니다. scroll=true면 해당 음 위치로 건반을 옮깁니다.
+    function syncPianoPicker(scroll) {
+      document.querySelectorAll('.pitch-pick').forEach(btn => {
+        const p = btn.dataset.part;
+        btn.querySelector('.pp-val').textContent = pianoSelectEl(p).value || '—';
+        btn.classList.toggle('active', p === pianoPart);
+      });
+      const cur = pianoSelectEl(pianoPart).value;
+      const wrap = document.getElementById('pianoWrap');
+      wrap.style.setProperty('--pc', PIANO_PART_COLOR[pianoPart]);
+      document.querySelectorAll('#pianoKeys [data-note]').forEach(k => k.classList.toggle('sel', !!cur && k.dataset.note === cur));
+      document.getElementById('pianoHint').textContent = `${PIANO_PART_LABEL[pianoPart]} 음을 건반에서 고르세요` + (cur ? ` (현재 ${cur})` : '');
+      if (scroll) {
+        const target = wrap.querySelector(`[data-note="${cur || PIANO_PART_START[pianoPart]}"]`);
+        if (target) wrap.scrollLeft = Math.max(0, target.offsetLeft - wrap.clientWidth / 2 + 17);
+      }
     }
 
     function initPitchSelectOptions() {
@@ -2953,6 +3038,8 @@
       document.getElementById('curQuickB').value = currentSong.notes?.B || '';
 
       const audios = currentSong.partAudioUrls || {};
+      pianoPart = 'S';
+      syncPianoPicker(false);
       document.getElementById('editAudio_ALL').value = audios.ALL || '';
       document.getElementById('editAudio_S').value = audios.S || '';
       document.getElementById('editAudio_A').value = audios.A || '';
@@ -2961,6 +3048,7 @@
       document.getElementById('editAudio_B').value = audios.B || '';
 
       currentSongEditModal.classList.add('open');
+      syncPianoPicker(true);
     };
 
     document.getElementById('closeCurrentSongEditBtn').onclick = () => {
@@ -3144,6 +3232,7 @@
       try {
         await initDB();
         initPitchSelectOptions();
+        initPianoPicker();
         await loadConfig();
         await loadAllSongList();
         showLibraryScreen();
