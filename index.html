@@ -1397,21 +1397,19 @@
       osc.stop(t0 + dur);
     }
 
-    // 🎼 첫음 듣기: 베이스부터 소프라노까지 한 음씩 쌓아 올린 뒤, 모든 음을 함께 잠시 울립니다.
+    // 🎼 첫음 듣기: 피아노로 파트별 첫음을 하나씩 차례로 짚어 주듯, 베이스부터 소프라노까지 한 음씩 따로 울립니다.
+    // (코드처럼 겹쳐 울리지 않고, 각 음이 울린 뒤 사라지고 다음 음이 나옵니다.)
     const FIRST_NOTE_ORDER = ['B', 'BAR', 'T', 'A', 'S'];
-    const FIRST_NOTE_STEP_SEC = 0.8;
-    const FIRST_NOTE_HOLD_SEC = 2.2;
+    const FIRST_NOTE_STEP_SEC = 1.5;
+    const FIRST_NOTE_DUR_SEC = 1.4;
     function playFirstNotes() {
       if (!currentSong) return;
       const notes = FIRST_NOTE_ORDER.map(p => currentSong.notes?.[p]).filter(n => n && noteFrequencies[n.trim().toUpperCase()]);
       if (notes.length === 0) return;
       const ctx = getAudioContext();
       const start = ctx.currentTime + 0.08;
-      const end = start + (notes.length - 1) * FIRST_NOTE_STEP_SEC + FIRST_NOTE_HOLD_SEC;
-      const vol = Math.min(0.35, 0.9 / notes.length);
       notes.forEach((n, i) => {
-        const t = start + i * FIRST_NOTE_STEP_SEC;
-        playNote(n, t, end - t, vol, true);
+        playNote(n, start + i * FIRST_NOTE_STEP_SEC, FIRST_NOTE_DUR_SEC, 0.4, false);
       });
     }
 
@@ -2122,7 +2120,7 @@
         chordBtn.className = 'btn-gold';
         chordBtn.id = 'firstNotesBtn';
         chordBtn.style.cssText = 'padding: 2px 8px; font-size: 10.5px; margin-right: 4px; min-height: 26px;';
-        chordBtn.title = '베이스부터 소프라노까지 첫 음을 차례로 쌓아서 듣기';
+        chordBtn.title = '베이스부터 소프라노까지 파트별 첫 음을 한 음씩 차례로 듣기';
         chordBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg><span>첫음 듣기</span>';
         chordBtn.onclick = playFirstNotes;
         pitchBar.insertBefore(chordBtn, pitchBar.firstChild);
