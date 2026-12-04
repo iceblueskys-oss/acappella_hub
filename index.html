@@ -205,6 +205,11 @@
       gap: 5px;
       flex-wrap: wrap;
     }
+    .lib-filters { display:flex; gap:6px; margin:0 0 10px; }
+    .lib-filter { flex:1; padding:7px 4px; font-size:12px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-secondary); }
+    .lib-filter.on { background:rgba(212,175,55,0.18); border-color:rgba(212,175,55,0.6); color:#f2d675; font-weight:700; }
+    .fav-btn { background:none; border:none; font-size:20px; line-height:1; padding:6px 8px; color:rgba(255,255,255,0.28); }
+    .fav-btn.on { color:#f2d675; }
     .meta-chip {
       font-size: 9.5px;
       font-weight: 700;
@@ -905,6 +910,12 @@
       <input type="text" class="search-input" id="libSearchInput" placeholder="곡 제목 검색..." />
     </div>
 
+    <div class="lib-filters">
+      <button class="lib-filter on" data-f="all" type="button">전체</button>
+      <button class="lib-filter" data-f="fav" type="button">⭐ 즐겨찾기</button>
+      <button class="lib-filter" data-f="recent" type="button">🕘 최근</button>
+    </div>
+
     <div class="song-card-list" id="songCardList">
       <div class="spinner"></div>
     </div>
@@ -1041,6 +1052,27 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="storageModal">
+    <div class="modal">
+      <h3>💾 저장공간 / 캐시</h3>
+      <div id="storageInfo" style="font-size:13px; line-height:1.7; color:var(--text-secondary);">계산 중…</div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+        <button id="clearAudioCacheBtn" type="button">🎵 음원 캐시 지우기</button>
+        <button id="clearScoreCacheBtn" type="button">📄 악보 캐시 지우기</button>
+      </div>
+      <p style="font-size:11px; color:var(--text-secondary); margin:8px 0 0; line-height:1.5;">캐시는 지워도 곡·설정·그림 메모는 유지되고, 다음에 열 때 다시 내려받습니다.</p>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;"><button id="storageCloseBtn" type="button">닫기</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="auditModal">
+    <div class="modal">
+      <h3>🔍 전체 곡 음원 점검</h3>
+      <div id="auditResult" style="font-size:12.5px; line-height:1.6; max-height:55vh; overflow:auto; color:var(--text-secondary);">점검 중…</div>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;"><button id="auditCloseBtn" type="button">닫기</button></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="adminModal">
     <div class="modal">
       <h3>🔑 관리자 비밀번호</h3>
@@ -1079,6 +1111,14 @@
         <button class="menu-action-btn" id="menuOpenMetroBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>메트로놈 템포 (BPM/소리) 설정</span>
+        </button>
+
+        <button class="menu-action-btn" id="menuStorageBtn">
+          <span>💾 저장공간 / 캐시 관리</span>
+        </button>
+
+        <button class="menu-action-btn" id="menuAuditBtn">
+          <span>🔍 전체 곡 음원 점검</span>
         </button>
 
         <button class="menu-action-btn" id="menuAdminBtn">
@@ -1766,20 +1806,30 @@
     }
 
     function parsePartFromAudioName(name) {
-      const cleanName = name.replace(/\.(mp3|wav|m4a|aac|ogg|flac)$/i, '').trim().toUpperCase();
-      const lastSep = Math.max(cleanName.lastIndexOf('_'), cleanName.lastIndexOf('-'));
-      const token = (lastSep !== -1) ? cleanName.substring(lastSep + 1).trim() : cleanName;
+      // 확장자와 괄호 안 설명("(음원)", "[MR]" 등)을 제거하고, 구분자(_ - 공백 .)로 나눈 뒤 뒤쪽 토큰부터 파트를 찾습니다.
+      let clean = name.replace(/\.(mp3|wav|m4a|aac|ogg|flac)$/i, '');
+      clean = clean.replace(/[\(\[\{（][^\)\]\}）]*[\)\]\}）]/g, ' ').toUpperCase();
+      const tokens = clean.split(/[\s_\-.+]+/).map(t => t.trim()).filter(Boolean);
 
       const partMap = {
-        'ALL': 'ALL', 'MR': 'ALL', 'FULL': 'ALL', 'GUIDE': 'ALL',
-        'S': 'S', 'SOP': 'S', 'SOPRANO': 'S',
-        'A': 'A', 'ALT': 'A', 'ALTO': 'A',
-        'T': 'T', 'TEN': 'T', 'TENOR': 'T',
-        'BAR': 'BAR', 'BARI': 'BAR', 'BARITONE': 'BAR', 'BR': 'BAR',
-        'B': 'B', 'BAS': 'B', 'BASS': 'B'
+        'ALL': 'ALL', 'MR': 'ALL', 'FULL': 'ALL', 'GUIDE': 'ALL', 'SATB': 'ALL', 'MALE': 'ALL', 'FEMALE': 'ALL', 'VOCAL': 'ALL',
+        '전체': 'ALL', '합창': 'ALL', '가이드': 'ALL', '원곡': 'ALL', '음원': 'ALL', '남성': 'ALL', '여성': 'ALL',
+        'S': 'S', 'SOP': 'S', 'SOPRANO': 'S', '소프라노': 'S', '소': 'S',
+        'A': 'A', 'ALT': 'A', 'ALTO': 'A', '알토': 'A', '알': 'A',
+        'T': 'T', 'TEN': 'T', 'TENOR': 'T', '테너': 'T', '테': 'T',
+        'BAR': 'BAR', 'BARI': 'BAR', 'BARITONE': 'BAR', 'BR': 'BAR', '바리톤': 'BAR', '바리': 'BAR',
+        'B': 'B', 'BAS': 'B', 'BASS': 'B', '베이스': 'B', '베': 'B'
       };
 
-      return partMap[token] || null;
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        if (partMap[tokens[i]]) return partMap[tokens[i]];
+      }
+      // 곡명에 붙어 있는 경우(예: "시온의영광소프라노")는 긴 한글 파트명 접미사만 인정합니다.
+      const last = tokens[tokens.length - 1] || '';
+      for (const k of ['소프라노', '바리톤', '베이스', '알토', '테너']) {
+        if (last.endsWith(k)) return partMap[k];
+      }
+      return null;
     }
 
     function isScoreFile(file) {
@@ -1947,6 +1997,50 @@
 
     document.getElementById('backToLibBtn').onclick = showLibraryScreen;
 
+    // 드라이브 곡 + 이 기기 곡 + 클라우드 설정을 합쳐 목록을 만듭니다.
+    function mergeSongs(driveItems, customItems, pitchOverrides, firestoreMap) {
+      const localPitchMap = new Map(pitchOverrides.map(o => [o.songId, o]));
+      const localIds = new Set(customItems.map(c => c.id));
+      let hiddenIds = [];
+      try { hiddenIds = JSON.parse(localStorage.getItem('acappella_hidden') || '[]'); } catch (e) {}
+      const cloudCustom = [];
+      firestoreMap.forEach((d, id) => {
+        if (d && d.type === 'custom' && d.title && d.url && !localIds.has(id) && !hiddenIds.includes(id)) {
+          cloudCustom.push({ id, type: 'custom', fileType: d.fileType || 'pdf', title: d.title, url: d.url,
+            youtubeUrl: d.youtubeUrl || null, partAudioUrls: d.partAudioUrls || {}, notes: d.notes || {}, createdAt: d.createdAt || 0 });
+        }
+      });
+      return [...customItems, ...cloudCustom, ...driveItems].map(s => {
+        const localOverride = localPitchMap.get(s.id);
+        const cloudOverride = firestoreMap.get(s.id);
+        const mergedAudios = {
+          ...(s.partAudioUrls || {}),
+          ...(localOverride?.partAudioUrls || {}),
+          ...(cloudOverride?.partAudioUrls || {})
+        };
+        Object.keys(mergedAudios).forEach(k => { if (!mergedAudios[k]) delete mergedAudios[k]; });
+        return {
+          ...s,
+          notes: cloudOverride?.notes || localOverride?.notes || s.notes || {},
+          partAudioUrls: mergedAudios,
+          youtubeUrl: cloudOverride?.youtubeUrl || localOverride?.youtubeUrl || s.youtubeUrl || null
+        };
+      });
+    }
+
+    // 저장된 목록으로 먼저 화면을 그리고, 이어서 최신 목록을 받아 갱신합니다. (시작 속도)
+    async function quickRenderFromCache() {
+      try {
+        const rec = await getStoredItem('pdf_cache', 'meta_songlist');
+        if (!rec || !rec.driveItems || !rec.driveItems.length) return false;
+        const customItems = await getStored('custom_songs');
+        const pitchOverrides = await getStored('pitch_overrides');
+        allSongs = mergeSongs(rec.driveItems, customItems, pitchOverrides, new Map(rec.fs || []));
+        renderSongCardList(document.getElementById('libSearchInput').value);
+        return true;
+      } catch (e) { return false; }
+    }
+
     async function loadAllSongList() {
       let driveItems = [];
 
@@ -2058,58 +2152,69 @@
 
       const customItems = await getStored('custom_songs');
       const pitchOverrides = await getStored('pitch_overrides');
-      const localPitchMap = new Map(pitchOverrides.map(o => [o.songId, o]));
-      const firestoreMap = await syncSongDataFromFirestore();
+      let firestoreMap = await syncSongDataFromFirestore();
+      // 드라이브/클라우드를 못 읽었을 때(오프라인 등)는 지난번 저장본으로 대신합니다.
+      if (driveItems.length === 0 || firestoreMap.size === 0) {
+        try {
+          const rec = await getStoredItem('pdf_cache', 'meta_songlist');
+          if (rec) {
+            if (driveItems.length === 0) driveItems = rec.driveItems || [];
+            if (firestoreMap.size === 0 && rec.fs) firestoreMap = new Map(rec.fs);
+          }
+        } catch (e) {}
+      }
+      allSongs = mergeSongs(driveItems, customItems, pitchOverrides, firestoreMap);
 
-      // 다른 기기에서 추가한 곡(클라우드에만 있는 직접 추가 곡)도 목록에 보이게 합니다.
-      const localIds = new Set(customItems.map(c => c.id));
-      let hiddenIds = [];
-      try { hiddenIds = JSON.parse(localStorage.getItem('acappella_hidden') || '[]'); } catch (e) {}
-      const cloudCustom = [];
-      firestoreMap.forEach((d, id) => {
-        if (d && d.type === 'custom' && d.title && d.url && !localIds.has(id) && !hiddenIds.includes(id)) {
-          cloudCustom.push({ id, type: 'custom', fileType: d.fileType || 'pdf', title: d.title, url: d.url,
-            youtubeUrl: d.youtubeUrl || null, partAudioUrls: d.partAudioUrls || {}, notes: d.notes || {}, createdAt: d.createdAt || 0 });
-        }
-      });
-
-      allSongs = [...customItems, ...cloudCustom, ...driveItems].map(s => {
-        const localOverride = localPitchMap.get(s.id);
-        const cloudOverride = firestoreMap.get(s.id);
-        
-        const mergedAudios = {
-          ...(s.partAudioUrls || {}),
-          ...(localOverride?.partAudioUrls || {}),
-          ...(cloudOverride?.partAudioUrls || {})
-        };
-        Object.keys(mergedAudios).forEach(k => {
-          if (!mergedAudios[k]) delete mergedAudios[k];
-        });
-
-        return {
-          ...s,
-          notes: cloudOverride?.notes || localOverride?.notes || s.notes || {},
-          partAudioUrls: mergedAudios,
-          // 링크가 실제로 들어 있는 값만 우선합니다. 비어 있거나 null이면 드라이브 폴더 설명의 링크를 씁니다.
-          youtubeUrl: cloudOverride?.youtubeUrl || localOverride?.youtubeUrl || s.youtubeUrl || null
-        };
-      });
+      // 다음 실행 때 바로 목록을 보여주기 위해 이번 결과를 저장해 둡니다. (스캔이 실패해 비었으면 기존 저장본 유지)
+      if (driveItems.length > 0) {
+        try { await putStored('pdf_cache', { id: 'meta_songlist', driveItems, fs: [...firestoreMap.entries()], at: Date.now() }); } catch (e) {}
+      }
 
       renderSongCardList();
     }
+
+    let libFilter = 'all';
+    function readIdList(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
+    function toggleFavorite(id) {
+      const f = readIdList('acappella_fav');
+      const i = f.indexOf(id);
+      if (i >= 0) f.splice(i, 1); else f.push(id);
+      try { localStorage.setItem('acappella_fav', JSON.stringify(f)); } catch (e) {}
+    }
+    function pushRecent(id) {
+      const r = readIdList('acappella_recent').filter(x => x !== id);
+      r.unshift(id);
+      try { localStorage.setItem('acappella_recent', JSON.stringify(r.slice(0, 10))); } catch (e) {}
+    }
+    document.querySelectorAll('.lib-filter').forEach(b => {
+      b.onclick = () => {
+        libFilter = b.dataset.f;
+        document.querySelectorAll('.lib-filter').forEach(x => x.classList.toggle('on', x === b));
+        renderSongCardList(document.getElementById('libSearchInput').value);
+      };
+    });
 
     function renderSongCardList(searchTerm = "") {
       const container = document.getElementById('songCardList');
       container.innerHTML = "";
 
-      const filtered = allSongs.filter(s => 
+      const favIds = readIdList('acappella_fav');
+      const recentIds = readIdList('acappella_recent');
+      let filtered = allSongs.filter(s =>
         s.title.toLowerCase().includes(searchTerm.toLowerCase().trim())
       );
+      if (libFilter === 'fav') filtered = filtered.filter(s => favIds.includes(s.id));
+      else if (libFilter === 'recent') {
+        filtered = recentIds.map(id => filtered.find(s => s.id === id)).filter(Boolean);
+      } else if (favIds.length) {
+        // 전체 보기에서는 즐겨찾기 곡을 위로 올립니다(나머지 순서는 유지).
+        filtered = [...filtered.filter(s => favIds.includes(s.id)), ...filtered.filter(s => !favIds.includes(s.id))];
+      }
 
       if (filtered.length === 0) {
         container.innerHTML = `
           <div style="text-align:center; padding:50px 10px; color:var(--text-secondary); font-size:13px;">
-            등록된 악보가 없습니다.<br>구글 드라이브 폴더를 확인하거나 <b>[+ 새 악보]</b>를 등록해보세요.
+            ${libFilter === 'fav' ? '즐겨찾기한 곡이 없어요.<br>곡 오른쪽 ☆를 눌러 추가하세요.' : libFilter === 'recent' ? '최근에 연 곡이 없어요.' : '등록된 악보가 없습니다.<br>구글 드라이브 폴더를 확인하거나 <b>[+ 새 악보]</b>를 등록해보세요.'}
           </div>
         `;
         return;
@@ -2146,11 +2251,17 @@
               ${hasYt ? `<span class="meta-chip yt-chip">YOUTUBE</span>` : ''}
             </div>
           </div>
+          <button class="fav-btn${favIds.includes(song.id) ? ' on' : ''}" type="button" aria-label="즐겨찾기">${favIds.includes(song.id) ? '★' : '☆'}</button>
           <div class="song-action-cue">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
           </div>
         `;
 
+        card.querySelector('.fav-btn').onclick = (ev) => {
+          ev.stopPropagation();
+          toggleFavorite(song.id);
+          renderSongCardList(document.getElementById('libSearchInput').value);
+        };
         card.onclick = () => openSongInViewer(song.id);
         container.appendChild(card);
       });
@@ -2246,6 +2357,7 @@
       const song = allSongs.find(s => s.id === songId);
       if (!song) return;
       currentSong = song;
+      pushRecent(song.id);
 
       showViewerScreen();
       viewerSongTitle.textContent = song.title;
@@ -3298,6 +3410,101 @@
       appMenuModal.classList.remove('open');
     };
 
+    // 💾 저장공간: 캐시(음원·악보)가 차지하는 용량 확인/삭제
+    function fmtMB(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+    async function measureCaches() {
+      return new Promise((resolve) => {
+        const out = { audio: 0, audioN: 0, score: 0, scoreN: 0 };
+        const tx = db.transaction('pdf_cache', 'readonly');
+        const req = tx.objectStore('pdf_cache').openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return resolve(out);
+          const r = c.value, id = String(r.id || '');
+          const size = (r.data && r.data.byteLength) || 0;
+          if (id.startsWith('audio_')) { out.audio += size; out.audioN++; }
+          else if (id.startsWith('file_')) { out.score += size; out.scoreN++; }
+          c.continue();
+        };
+        req.onerror = () => resolve(out);
+      });
+    }
+    async function clearCachesByPrefix(prefix) {
+      return new Promise((resolve) => {
+        const tx = db.transaction('pdf_cache', 'readwrite');
+        const req = tx.objectStore('pdf_cache').openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return;
+          if (String(c.value.id || '').startsWith(prefix)) c.delete();
+          c.continue();
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+    async function refreshStorageInfo() {
+      const el = document.getElementById('storageInfo');
+      el.textContent = '계산 중…';
+      const m = await measureCaches();
+      let quota = '';
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const e = await navigator.storage.estimate();
+          quota = `<br>이 앱 전체 사용량: ${fmtMB(e.usage || 0)} / 허용 약 ${fmtMB(e.quota || 0)}`;
+        }
+      } catch (e) {}
+      el.innerHTML = `🎵 음원 캐시: <b>${fmtMB(m.audio)}</b> (${m.audioN}개)<br>📄 악보 캐시: <b>${fmtMB(m.score)}</b> (${m.scoreN}개)${quota}`;
+    }
+    document.getElementById('menuStorageBtn').onclick = () => {
+      appMenuModal.classList.remove('open');
+      document.getElementById('storageModal').classList.add('open');
+      refreshStorageInfo();
+    };
+    document.getElementById('storageCloseBtn').onclick = () => {
+      resetViewportZoom();
+      document.getElementById('storageModal').classList.remove('open');
+    };
+    document.getElementById('clearAudioCacheBtn').onclick = async () => {
+      if (!confirm('저장해 둔 음원을 모두 지울까요? (다음 재생 때 다시 내려받습니다)')) return;
+      audioBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      audioBlobUrls.clear();
+      await clearCachesByPrefix('audio_');
+      showToast('🎵 음원 캐시를 지웠어요.', 2500);
+      refreshStorageInfo();
+    };
+    document.getElementById('clearScoreCacheBtn').onclick = async () => {
+      if (!confirm('저장해 둔 악보를 모두 지울까요? (다음에 열 때 다시 내려받습니다)')) return;
+      await clearCachesByPrefix('file_');
+      showToast('📄 악보 캐시를 지웠어요.', 2500);
+      refreshStorageInfo();
+    };
+
+    // 🔍 전체 곡 음원 점검: 곡마다 등록된 파트 음원과 빠진 파트를 한눈에 봅니다.
+    document.getElementById('menuAuditBtn').onclick = () => {
+      appMenuModal.classList.remove('open');
+      const ALL_PARTS = ['S', 'A', 'T', 'BAR', 'B'];
+      const rows = allSongs.map(s => {
+        const have = Object.keys(s.partAudioUrls || {});
+        const hasAll = have.includes('ALL');
+        const missing = ALL_PARTS.filter(p => !have.includes(p));
+        let status, color;
+        if (have.length === 0) { status = '음원 없음'; color = '#ff9b9b'; }
+        else if (missing.length === 0) { status = '모든 파트 OK'; color = '#8fe3a1'; }
+        else { status = `${hasAll ? 'ALL 있음' : 'ALL 없음'} · 빠진 파트: ${missing.join(',')}`; color = '#f2d675'; }
+        return { title: s.title, have, status, color, rank: have.length === 0 ? 0 : (missing.length ? 1 : 2) };
+      }).sort((a, b) => a.rank - b.rank);
+      const none = rows.filter(r => r.rank === 0).length, part = rows.filter(r => r.rank === 1).length;
+      document.getElementById('auditResult').innerHTML =
+        `<div style="margin-bottom:8px;">전체 ${rows.length}곡 · 음원 없음 <b style="color:#ff9b9b">${none}</b> · 일부 파트만 <b style="color:#f2d675">${part}</b></div>` +
+        rows.map(r => `<div style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><div style="color:#fff;">${escapeHtml(r.title)}</div><div style="color:${r.color}; font-size:11.5px;">${escapeHtml(r.status)}${r.have.length ? ' (등록: ' + escapeHtml(r.have.join(',')) + ')' : ''}</div></div>`).join('');
+      document.getElementById('auditModal').classList.add('open');
+    };
+    document.getElementById('auditCloseBtn').onclick = () => {
+      resetViewportZoom();
+      document.getElementById('auditModal').classList.remove('open');
+    };
+
     document.getElementById('menuAdminBtn').onclick = async () => {
       appMenuModal.classList.remove('open');
       if (adminUser) {
@@ -3429,6 +3636,7 @@
         await initDB();
         initPitchSelectOptions();
         initPianoPicker();
+        await quickRenderFromCache();
         await loadConfig();
         await loadAllSongList();
         showLibraryScreen();
