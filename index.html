@@ -699,7 +699,10 @@
       width: 92%;
       max-width: 480px;
       max-height: 85vh;
+      max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       border-radius: 18px;
       padding: 16px;
       display: flex;
@@ -745,7 +748,11 @@
     .pitch-pick { cursor: pointer; color: inherit; font: inherit; min-height: 46px; }
     .pitch-pick span { color: var(--pc); }
     .pitch-pick .pp-val { font-size: 13px; font-weight: 800; color: #fff; }
-    .pitch-pick.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc) inset; background: #15171f; }
+    .pitch-pick.active { border-color: var(--pc) !important; box-shadow: 0 0 0 1px var(--pc) inset; background: #1b1e29 !important; color: #fff !important; }
+    .pitch-pick.active span { color: var(--pc) !important; }
+    .pitch-pick { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    .pk-white, .pk-black { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    .modal-actions-sticky { position: sticky; bottom: -16px; margin: 6px -16px -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(20,22,29,0), #14161d 28%); z-index: 5; }
     .piano-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-secondary); margin-top: 6px; }
     .piano-head button { padding: 2px 10px; font-size: 11px; min-height: 24px; }
     .piano-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #0c0d13; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 6px 4px 4px; margin-top: 4px; }
@@ -767,7 +774,10 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
     }
+    .audio-field-row input[type="text"] { flex: 1 1 auto; min-width: 0; width: auto; }
+    .part-audio-edit-grid { min-width: 0; }
     .audio-part-label {
       font-size: 10px;
       font-weight: 800;
@@ -1137,7 +1147,7 @@
         <div id="audioCheckResult" style="font-size:12px;line-height:1.6;margin-top:6px;"></div>
       </div>
 
-      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px;">
+      <div class="modal-actions-sticky" style="display: flex; gap: 8px; justify-content: flex-end;">
         <button id="closeCurrentSongEditBtn">취소</button>
         <button class="btn-gold" id="saveCurrentSongEditBtn">저장</button>
       </div>
@@ -1457,7 +1467,7 @@
           const white = n + o;
           if (!availableNotes.includes(white)) return;
           const w = document.createElement('div');
-          w.className = 'pk-white'; w.dataset.note = white; w.textContent = n === 'C' ? white : '';
+          w.className = 'pk-white'; w.dataset.note = white; w.textContent = n === 'C' ? white : n;
           keys.appendChild(w);
           const black = bk[n] ? bk[n] + o : null;
           if (black && availableNotes.includes(black)) {
