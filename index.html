@@ -210,6 +210,12 @@
     .lib-filter.on { background:rgba(212,175,55,0.18); border-color:rgba(212,175,55,0.6); color:#f2d675; font-weight:700; }
     .fav-btn { background:none; border:none; font-size:20px; line-height:1; padding:6px 8px; color:rgba(255,255,255,0.28); }
     .fav-btn.on { color:#f2d675; }
+    .ab-btn { border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-secondary); border-radius:6px; font-size:10.5px; padding:2px 6px; min-height:24px; white-space:nowrap; }
+    .ab-btn.on { background:rgba(212,175,55,0.2); border-color:rgba(212,175,55,0.7); color:#f2d675; font-weight:700; }
+    .mix-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid rgba(255,255,255,0.07); }
+    .mix-row .mix-name { width:38px; font-size:12px; font-weight:700; color:#fff; }
+    .mix-row input[type=range] { flex:1; }
+    .mix-row button { padding:3px 8px; font-size:11px; min-height:28px; }
     .meta-chip {
       font-size: 9.5px;
       font-weight: 700;
@@ -527,9 +533,12 @@
 
     .audio-side-tools {
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: 150px;
       align-items: center;
-      gap: 1px;
+      gap: 4px;
       flex-shrink: 0;
       margin-left: auto;
     }
@@ -1044,11 +1053,28 @@
       </button>
 
       <div class="audio-side-tools">
+        <button id="audioABBtn" class="ab-btn" title="구간 반복: 눌러서 시작점(A) → 끝점(B) → 해제">A–B</button>
+        <button id="audioMixBtn" class="ab-btn" title="파트별 볼륨을 조절하며 함께 듣기">🎚 믹서</button>
         <button id="audioRateBtn">1.0x</button>
       </div>
       
       <button id="closeAudioBtn" style="border: none; background: transparent; padding: 2px 4px; color: var(--text-secondary); font-size: 12px;" title="플레이어 닫기">✕</button>
       <audio id="guideAudioElement" preload="metadata"></audio>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="mixerModal">
+    <div class="modal">
+      <h3>🎚 파트 믹서</h3>
+      <p style="font-size:11.5px; color:var(--text-secondary); margin:-6px 0 6px; line-height:1.5;">파트 음원을 동시에 재생합니다. 슬라이더로 볼륨을, 🎧로 그 파트만 들을 수 있어요.</p>
+      <div id="mixerStatus" style="font-size:12px; color:var(--text-secondary); min-height:16px;"></div>
+      <div id="mixerRows"></div>
+      <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
+        <button id="mixerPlayBtn" class="btn-gold" type="button" style="min-width:64px;">▶ 재생</button>
+        <button id="mixerRestartBtn" type="button">⏮</button>
+        <span id="mixerTime" style="font-size:12px; color:var(--text-secondary);">0:00 / 0:00</span>
+        <button id="mixerCloseBtn" type="button" style="margin-left:auto;">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -1497,6 +1523,30 @@
       "C5": 523.25, "C#5": 554.37, "D5": 587.33, "EB5": 622.25, "E5": 659.25
     };
 
+    // 첫음 반음 이동(이동 표시만 바뀌고 저장된 첫음 값은 그대로입니다). C1~B6 전체 음 이름을 만들어 둡니다.
+    (function extendNoteTable() {
+      const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      for (let m = 24; m <= 95; m++) {
+        const nm = names[m % 12] + (Math.floor(m / 12) - 1);
+        if (!noteFrequencies[nm]) noteFrequencies[nm] = 440 * Math.pow(2, (m - 69) / 12);
+      }
+    })();
+    let firstNoteShift = 0;
+    function shiftNote(noteName, semis) {
+      if (!noteName || !semis) return noteName;
+      const flatToSharp = { DB: 'C#', EB: 'D#', GB: 'F#', AB: 'G#', BB: 'A#' };
+      const m = /^([A-G])([#B]?)(\d)$/.exec(noteName.trim().toUpperCase());
+      if (!m) return noteName;
+      let base = m[1] + m[2];
+      if (flatToSharp[base]) base = flatToSharp[base];
+      const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const idx = names.indexOf(base);
+      if (idx < 0) return noteName;
+      const midi = (parseInt(m[3], 10) + 1) * 12 + idx + semis;
+      const out = names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+      return noteFrequencies[out] ? out : noteName;
+    }
+
     // when: 재생 시작 시각(AudioContext 시간, 생략하면 바로), dur: 길이(초), vol: 음량, sustain: 길게 유지했다가 끝에서 줄임
     // 오디오가 아직 깨어나는 중(suspended)이어도 확실히 소리 나도록, 깨운 뒤에 재생합니다. (건반·파트 버튼 미리듣기용)
     function playNoteReady(noteName) {
@@ -1540,7 +1590,7 @@
     const FIRST_NOTE_DUR_SEC = 1.4;
     function playFirstNotes() {
       if (!currentSong) return;
-      const notes = FIRST_NOTE_ORDER.map(p => currentSong.notes?.[p]).filter(n => n && noteFrequencies[n.trim().toUpperCase()]);
+      const notes = FIRST_NOTE_ORDER.map(p => currentSong.notes?.[p]).filter(n => n && noteFrequencies[n.trim().toUpperCase()]).map(n => shiftNote(n, firstNoteShift));
       if (notes.length === 0) return;
       const ctx = getAudioContext();
       const start = ctx.currentTime + 0.08;
@@ -2353,6 +2403,64 @@
     });
     window.addEventListener('mouseup', () => { isDraggingYt = false; });
 
+    function renderPitchBar() {
+      const song = currentSong;
+      if (!song) return;
+      pitchBar.innerHTML = '';
+      const partClassMap = { 'S': 'sop', 'A': 'alto', 'T': 'tenor', 'BAR': 'bari', 'B': 'bass' };
+      const partFullMap = { 'S': 'SOP', 'A': 'ALT', 'T': 'TEN', 'BAR': 'BAR', 'B': 'BAS' };
+      const parts = ['S', 'A', 'T', 'BAR', 'B'];
+      let hasAnyPitch = false;
+
+      parts.forEach(p => {
+        const note = song.notes?.[p];
+        if (note) {
+          hasAnyPitch = true;
+          const btn = document.createElement('button');
+          btn.className = `pitch-capsule ${partClassMap[p] || ''}`;
+          btn.innerHTML = `
+            <span class="pitch-badge">${partFullMap[p]}</span>
+            <span class="pitch-val">${escapeHtml(note)}</span>
+          `;
+          btn.onclick = () => playNoteReady(shiftNote(note, firstNoteShift));
+          pitchBar.appendChild(btn);
+        }
+      });
+
+      if (hasAnyPitch) {
+        const chordBtn = document.createElement('button');
+        chordBtn.className = 'btn-gold';
+        chordBtn.id = 'firstNotesBtn';
+        chordBtn.style.cssText = 'padding: 2px 8px; font-size: 10.5px; margin-right: 4px; min-height: 26px;';
+        chordBtn.title = '베이스부터 소프라노까지 파트별 첫 음을 한 음씩 차례로 듣기';
+        chordBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg><span>첫음 듣기</span>';
+        chordBtn.onclick = playFirstNotes;
+        pitchBar.insertBefore(chordBtn, pitchBar.firstChild);
+
+        // 반음 올리기/내리기 (노래 키를 바꿔 부를 때 첫음도 같이 옮겨서 듣기)
+        const mk = (label, delta) => {
+          const b = document.createElement('button');
+          b.className = 'ab-btn'; b.textContent = label; b.type = 'button';
+          b.title = delta > 0 ? '첫음을 반음 올려서 듣기' : '첫음을 반음 내려서 듣기';
+          b.onclick = () => { firstNoteShift = Math.max(-12, Math.min(12, firstNoteShift + delta)); renderPitchBar(); };
+          return b;
+        };
+        const lab = document.createElement('span');
+        lab.style.cssText = 'font-size:10.5px; color:' + (firstNoteShift ? '#f2d675' : 'var(--text-secondary)') + '; min-width:24px; text-align:center;';
+        lab.textContent = firstNoteShift ? (firstNoteShift > 0 ? '+' : '') + firstNoteShift : '±0';
+        const down = mk('♭', -1), up = mk('♯', +1);
+        lab.onclick = () => { firstNoteShift = 0; renderPitchBar(); };
+        chordBtn.after(down, lab, up);
+      }
+
+      if (!hasAnyPitch) {
+        const hint = document.createElement('span');
+        hint.style.cssText = "font-size: 10px; color: var(--text-secondary); padding: 2px 4px;";
+        hint.textContent = "첫 음 없음 (설정 버튼)";
+        pitchBar.appendChild(hint);
+      }
+    }
+
     async function openSongInViewer(songId) {
       const song = allSongs.find(s => s.id === songId);
       if (!song) return;
@@ -2374,44 +2482,8 @@
       }
       updateAudioReopenBtn();
 
-      pitchBar.innerHTML = '';
-      const partClassMap = { 'S': 'sop', 'A': 'alto', 'T': 'tenor', 'BAR': 'bari', 'B': 'bass' };
-      const partFullMap = { 'S': 'SOP', 'A': 'ALT', 'T': 'TEN', 'BAR': 'BAR', 'B': 'BAS' };
-      const parts = ['S', 'A', 'T', 'BAR', 'B'];
-      let hasAnyPitch = false;
-
-      parts.forEach(p => {
-        const note = song.notes?.[p];
-        if (note) {
-          hasAnyPitch = true;
-          const btn = document.createElement('button');
-          btn.className = `pitch-capsule ${partClassMap[p] || ''}`;
-          btn.innerHTML = `
-            <span class="pitch-badge">${partFullMap[p]}</span>
-            <span class="pitch-val">${escapeHtml(note)}</span>
-          `;
-          btn.onclick = () => playNote(note);
-          pitchBar.appendChild(btn);
-        }
-      });
-
-      if (hasAnyPitch) {
-        const chordBtn = document.createElement('button');
-        chordBtn.className = 'btn-gold';
-        chordBtn.id = 'firstNotesBtn';
-        chordBtn.style.cssText = 'padding: 2px 8px; font-size: 10.5px; margin-right: 4px; min-height: 26px;';
-        chordBtn.title = '베이스부터 소프라노까지 파트별 첫 음을 한 음씩 차례로 듣기';
-        chordBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg><span>첫음 듣기</span>';
-        chordBtn.onclick = playFirstNotes;
-        pitchBar.insertBefore(chordBtn, pitchBar.firstChild);
-      }
-
-      if (!hasAnyPitch) {
-        const hint = document.createElement('span');
-        hint.style.cssText = "font-size: 10px; color: var(--text-secondary); padding: 2px 4px;";
-        hint.textContent = "첫 음 없음 (설정 버튼)";
-        pitchBar.appendChild(hint);
-      }
+      firstNoteShift = 0;
+      renderPitchBar();
 
       statusView.style.display = 'block';
       sheetCard.style.display = 'none';
@@ -2900,6 +2972,7 @@
       audioPrefetchToken++;
       guideAudio.removeAttribute('src');
       delete guideAudio.dataset.key;
+      if (typeof clearLoop === 'function') clearLoop();
       audioBlobUrls.forEach(u => URL.revokeObjectURL(u));
       audioBlobUrls.clear();
 
@@ -2936,6 +3009,7 @@
 
     function switchPartTrack(part, autoPlay = true) {
       activePartTab = part;
+      if (typeof clearLoop === 'function') clearLoop();
       partTabSelector.querySelectorAll('.part-tab').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.part === part);
       });
@@ -3044,6 +3118,159 @@
 
     guideAudio.onended = () => {
       playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>';
+    };
+
+
+    // 🔁 A–B 구간 반복: 눌러서 시작점(A) → 끝점(B) 지정, 한 번 더 누르면 해제
+    let loopA = null, loopB = null, loopTimer = null;
+    const audioABBtn = document.getElementById('audioABBtn');
+    function paintLoopBtn() {
+      if (loopA === null) { audioABBtn.textContent = 'A–B'; audioABBtn.classList.remove('on'); }
+      else if (loopB === null) { audioABBtn.textContent = 'A ' + fmtTime(loopA) + ' → B'; audioABBtn.classList.add('on'); }
+      else { audioABBtn.textContent = '🔁 ' + fmtTime(loopA) + '–' + fmtTime(loopB); audioABBtn.classList.add('on'); }
+    }
+    function clearLoop() {
+      loopA = loopB = null;
+      if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+      paintLoopBtn();
+    }
+    audioABBtn.onclick = () => {
+      if (!guideAudio.getAttribute('src')) return;
+      if (loopA === null) { loopA = guideAudio.currentTime; }
+      else if (loopB === null) {
+        const t = guideAudio.currentTime;
+        if (t - loopA < 0.5) { showToast('끝점(B)은 시작점(A)보다 뒤여야 해요.', 2500); return; }
+        loopB = t;
+        guideAudio.currentTime = loopA;
+        guideAudio.play().catch(() => {});
+        playIconSvg.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+        // timeupdate는 간격이 길어서, 반복 중에는 짧은 간격으로 확인합니다.
+        loopTimer = setInterval(() => {
+          if (loopB !== null && guideAudio.currentTime >= loopB - 0.03) guideAudio.currentTime = loopA;
+        }, 50);
+      } else { clearLoop(); }
+      paintLoopBtn();
+    };
+
+    // 🎚 파트 믹서: 여러 파트 음원을 같은 시각에 시작해 파트별 볼륨으로 함께 듣기 (Web Audio)
+    const mixer = { buffers: {}, gains: {}, vols: {}, solo: null, sources: [], playing: false, startCtx: 0, offset: 0, dur: 0, raf: 0, token: 0 };
+    function mixerDecode(ctx, ab) {
+      return new Promise((resolve, reject) => {
+        const p = ctx.decodeAudioData(ab, resolve, reject);
+        if (p && p.catch) p.catch(reject);
+      });
+    }
+    function mixerApplyGains() {
+      Object.keys(mixer.gains).forEach(p => {
+        const audible = mixer.solo === null || mixer.solo === p;
+        mixer.gains[p].gain.value = audible ? (mixer.vols[p] ?? 1) : 0;
+      });
+    }
+    function mixerPos() {
+      if (!mixer.playing) return mixer.offset;
+      return Math.min(mixer.dur, mixer.offset + (getAudioContext().currentTime - mixer.startCtx));
+    }
+    function mixerPaintTime() {
+      document.getElementById('mixerTime').textContent = fmtTime(mixerPos()) + ' / ' + fmtTime(mixer.dur);
+    }
+    function mixerStop(keepOffset) {
+      const pos = mixerPos();
+      mixer.sources.forEach(src => { try { src.onended = null; src.stop(); } catch (e) {} });
+      mixer.sources = [];
+      mixer.playing = false;
+      cancelAnimationFrame(mixer.raf);
+      mixer.offset = keepOffset ? (pos >= mixer.dur ? 0 : pos) : 0;
+      document.getElementById('mixerPlayBtn').textContent = '▶ 재생';
+      mixerPaintTime();
+    }
+    function mixerStart() {
+      const ctx = getAudioContext();
+      const go = () => {
+        guideAudio.pause();
+        playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>';
+        const t0 = ctx.currentTime + 0.05;
+        mixer.sources = Object.keys(mixer.buffers).map(p => {
+          const src = ctx.createBufferSource();
+          src.buffer = mixer.buffers[p];
+          src.connect(mixer.gains[p]);
+          src.start(t0, Math.min(mixer.offset, Math.max(0, mixer.buffers[p].duration - 0.01)));
+          return src;
+        });
+        mixer.sources[0] && (mixer.sources[0].onended = () => { if (mixer.playing && mixerPos() >= mixer.dur - 0.1) mixerStop(false); });
+        mixer.startCtx = t0;
+        mixer.playing = true;
+        document.getElementById('mixerPlayBtn').textContent = '⏸ 일시정지';
+        const tick = () => { if (!mixer.playing) return; mixerPaintTime(); mixer.raf = requestAnimationFrame(tick); };
+        tick();
+      };
+      if (ctx.state === 'running') go(); else ctx.resume().then(go).catch(go);
+    }
+    async function openMixer() {
+      const modal = document.getElementById('mixerModal');
+      const rows = document.getElementById('mixerRows');
+      const status = document.getElementById('mixerStatus');
+      mixerStop(false);
+      mixer.buffers = {}; mixer.gains = {}; mixer.solo = null; mixer.dur = 0;
+      rows.innerHTML = '';
+      modal.classList.add('open');
+      const parts = Object.keys(currentSongPartAudios).filter(p => p !== 'ALL' || Object.keys(currentSongPartAudios).length === 1);
+      if (parts.length === 0) { status.textContent = '이 곡에는 파트별 음원이 없어요.'; return; }
+      const token = ++mixer.token;
+      const ctx = getAudioContext();
+      status.textContent = '음원을 준비하는 중… (처음 한 번은 내려받는 시간이 걸려요)';
+      for (const p of parts) {
+        try {
+          const raw = currentSongPartAudios[p];
+          await getAudioBlobUrl(raw);
+          const rec = await getStoredItem('pdf_cache', audioCacheKey(raw));
+          if (token !== mixer.token) return;
+          const buf = await mixerDecode(ctx, rec.data.slice(0));
+          if (token !== mixer.token) return;
+          mixer.buffers[p] = buf;
+          const g = ctx.createGain();
+          g.connect(ctx.destination);
+          mixer.gains[p] = g;
+          mixer.vols[p] = mixer.vols[p] ?? 1;
+          mixer.dur = Math.max(mixer.dur, buf.duration);
+          const row = document.createElement('div');
+          row.className = 'mix-row';
+          row.innerHTML = `<span class="mix-name">${escapeHtml(p)}</span>
+            <input type="range" min="0" max="1" step="0.01" value="${mixer.vols[p]}" aria-label="${escapeHtml(p)} 볼륨" />
+            <button type="button" data-solo="${escapeHtml(p)}" title="이 파트만 듣기">🎧</button>`;
+          row.querySelector('input').oninput = (e) => { mixer.vols[p] = parseFloat(e.target.value); mixerApplyGains(); };
+          row.querySelector('button').onclick = (e) => {
+            mixer.solo = (mixer.solo === p) ? null : p;
+            rows.querySelectorAll('button[data-solo]').forEach(b => b.classList.toggle('btn-gold', b.dataset.solo === mixer.solo));
+            mixerApplyGains();
+          };
+          rows.appendChild(row);
+        } catch (e) {
+          console.warn(`[${p}] 믹서 준비 실패:`, e.message);
+          const bad = document.createElement('div');
+          bad.className = 'mix-row'; bad.style.color = '#ff9b9b'; bad.style.fontSize = '12px';
+          bad.textContent = `${p}: 불러오지 못했어요 (${e.message || '디코딩 실패'})`;
+          rows.appendChild(bad);
+        }
+      }
+      mixerApplyGains();
+      status.textContent = Object.keys(mixer.buffers).length ? '' : '재생할 수 있는 음원이 없어요.';
+      mixerPaintTime();
+    }
+    document.getElementById('audioMixBtn').onclick = openMixer;
+    document.getElementById('mixerPlayBtn').onclick = () => {
+      if (!Object.keys(mixer.buffers).length) return;
+      if (mixer.playing) mixerStop(true); else mixerStart();
+    };
+    document.getElementById('mixerRestartBtn').onclick = () => {
+      const was = mixer.playing;
+      mixerStop(false);
+      if (was) mixerStart();
+    };
+    document.getElementById('mixerCloseBtn').onclick = () => {
+      mixer.token++;
+      mixerStop(false);
+      resetViewportZoom();
+      document.getElementById('mixerModal').classList.remove('open');
     };
 
     const rates = [1.0, 1.2, 0.8];
