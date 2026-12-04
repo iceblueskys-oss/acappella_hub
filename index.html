@@ -16,6 +16,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
   <style>
     :root {
@@ -1040,6 +1041,23 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal">
+      <h3>🔑 관리자 비밀번호</h3>
+      <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: -6px; line-height:1.5;">
+        관리자 모드를 켜면 곡 설정·링크·추가한 곡이 클라우드(모든 기기)에 저장됩니다. 꺼져 있어도 이 기기에서는 평소처럼 쓸 수 있어요.
+      </p>
+      <div class="form-group">
+        <input type="password" id="adminPwInput" autocomplete="current-password" placeholder="관리자 비밀번호" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+      </div>
+      <div id="adminMsg" style="font-size:12px; min-height:16px; color:#ff9b9b;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button id="adminCancelBtn" type="button">취소</button>
+        <button class="btn-gold" id="adminOkBtn" type="button">켜기</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="appMenuModal">
     <div class="modal">
       <h3>도구 및 설정</h3>
@@ -1061,6 +1079,10 @@
         <button class="menu-action-btn" id="menuOpenMetroBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>메트로놈 템포 (BPM/소리) 설정</span>
+        </button>
+
+        <button class="menu-action-btn" id="menuAdminBtn">
+          <span id="menuAdminLabel">🔑 관리자 모드 켜기 (클라우드 저장용)</span>
         </button>
 
         <button class="menu-action-btn" id="menuToggleInvertBtn">
@@ -1242,6 +1264,8 @@
               firebase.initializeApp(config.firebase);
             }
             firestoreDb = firebase.firestore();
+            adminEmail = (config.adminEmail || ADMIN_EMAIL_DEFAULT).trim();
+            initAdminAuth();
           } catch (fbErr) {
             console.warn("Firebase 초기화 오류:", fbErr.message);
           }
@@ -1325,11 +1349,49 @@
           firestoreDb.collection('song_settings').doc(songId).set(data, { merge: true }),
           new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), 8000))
         ]);
+        lastCloudErrCode = '';
         return true;
       } catch (err) {
         console.error("Firestore 저장 실패:", err);
+        lastCloudErrCode = (err && err.code) || (err && err.message) || 'unknown';
         return false;
       }
+    }
+
+    // 클라우드 저장 결과를 사용자에게 알려줍니다. (관리자 모드가 꺼져 있어 거절된 경우 안내 포함)
+    let lastCloudErrCode = '';
+    function cloudSaveToast(ok) {
+      if (ok) { showToast('☁️ 저장 완료 (이 기기 + 클라우드)', 2500); return; }
+      if (lastCloudErrCode === 'permission-denied') {
+        showToast('🔒 이 기기에만 저장됐어요. 클라우드에도 저장하려면 메뉴 → 🔑 관리자 모드를 켜세요.', 7000);
+      } else {
+        showToast('⚠️ 이 기기에만 저장됐어요. 인터넷 연결 후 다시 저장하면 클라우드에도 올라갑니다.', 6000);
+      }
+    }
+
+    // 🔑 관리자 모드: Firebase 이메일/비밀번호 계정 1개(관리자)로 로그인한 상태에서만 클라우드에 쓸 수 있습니다.
+    // 화면에는 비밀번호 입력만 보이고, 계정 이메일은 고정값입니다. 로그인 상태는 이 기기에 유지됩니다.
+    const ADMIN_EMAIL_DEFAULT = 'admin@acappella-hub.app';
+    let adminEmail = ADMIN_EMAIL_DEFAULT;
+    let adminUser = null;
+    function updateAdminUI() {
+      const lb = document.getElementById('menuAdminLabel');
+      if (lb) lb.textContent = adminUser ? '🔓 관리자 모드 켜짐 (누르면 잠금)' : '🔑 관리자 모드 켜기 (클라우드 저장용)';
+    }
+    function initAdminAuth() {
+      try {
+        if (!firebase.auth) return;
+        firebase.auth().onAuthStateChanged(u => { adminUser = u || null; updateAdminUI(); });
+      } catch (e) { console.warn('관리자 인증 초기화 실패:', e.message); }
+    }
+    function adminErrorText(err) {
+      const c = (err && err.code) || '';
+      if (['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(c)) return '비밀번호가 틀렸어요.';
+      if (c === 'auth/user-not-found') return '관리자 계정이 아직 만들어지지 않았어요. (Firebase 콘솔에서 계정 생성 필요)';
+      if (c === 'auth/operation-not-allowed') return 'Firebase에서 이메일/비밀번호 로그인이 꺼져 있어요.';
+      if (c === 'auth/too-many-requests') return '시도가 너무 많아요. 잠시 후 다시 해주세요.';
+      if (c === 'auth/network-request-failed') return '인터넷 연결을 확인해주세요.';
+      return '켜지 못했어요: ' + (c || (err && err.message) || '알 수 없는 오류');
     }
 
     // 화면 아래에 잠깐 떴다 사라지는 안내 메시지
@@ -2001,9 +2063,11 @@
 
       // 다른 기기에서 추가한 곡(클라우드에만 있는 직접 추가 곡)도 목록에 보이게 합니다.
       const localIds = new Set(customItems.map(c => c.id));
+      let hiddenIds = [];
+      try { hiddenIds = JSON.parse(localStorage.getItem('acappella_hidden') || '[]'); } catch (e) {}
       const cloudCustom = [];
       firestoreMap.forEach((d, id) => {
-        if (d && d.type === 'custom' && d.title && d.url && !localIds.has(id)) {
+        if (d && d.type === 'custom' && d.title && d.url && !localIds.has(id) && !hiddenIds.includes(id)) {
           cloudCustom.push({ id, type: 'custom', fileType: d.fileType || 'pdf', title: d.title, url: d.url,
             youtubeUrl: d.youtubeUrl || null, partAudioUrls: d.partAudioUrls || {}, notes: d.notes || {}, createdAt: d.createdAt || 0 });
         }
@@ -3166,7 +3230,7 @@
 
       await putStored('pitch_overrides', payload);
       const cloudOk = await saveSongDataToFirestore(currentSong.id, payload);
-      showToast(cloudOk ? '☁️ 저장 완료 (이 기기 + 클라우드)' : '⚠️ 이 기기에만 저장됐어요. 인터넷 연결 후 다시 저장하면 클라우드에도 올라갑니다.', cloudOk ? 2500 : 6000);
+      cloudSaveToast(cloudOk);
 
       currentSong.notes = newNotes;
       currentSong.youtubeUrl = ytUrl || null;
@@ -3219,7 +3283,7 @@
 
       await putStored('custom_songs', newSong);
       const newCloudOk = await saveSongDataToFirestore(newSongId, newSong);
-      showToast(newCloudOk ? '☁️ 저장 완료 (이 기기 + 클라우드)' : '⚠️ 이 기기에만 저장됐어요. 인터넷 연결 후 다시 확인해주세요.', newCloudOk ? 2500 : 6000);
+      cloudSaveToast(newCloudOk);
 
       resetViewportZoom();
       newSongModal.classList.remove('open');
@@ -3233,6 +3297,44 @@
       resetViewportZoom();
       appMenuModal.classList.remove('open');
     };
+
+    document.getElementById('menuAdminBtn').onclick = async () => {
+      appMenuModal.classList.remove('open');
+      if (adminUser) {
+        if (confirm('관리자 모드를 잠글까요? (이 기기는 다시 클라우드에 저장할 수 없게 됩니다)')) {
+          try { await firebase.auth().signOut(); showToast('🔒 관리자 모드가 잠겼어요.', 2500); } catch (e) {}
+        }
+        return;
+      }
+      if (!firebase.auth) { showToast('로그인 모듈을 불러오지 못했어요. 인터넷 연결 후 다시 시도해주세요.', 5000); return; }
+      document.getElementById('adminPwInput').value = '';
+      document.getElementById('adminMsg').textContent = '';
+      document.getElementById('adminModal').classList.add('open');
+      setTimeout(() => document.getElementById('adminPwInput').focus(), 150);
+    };
+    document.getElementById('adminCancelBtn').onclick = () => {
+      resetViewportZoom();
+      document.getElementById('adminModal').classList.remove('open');
+    };
+    async function submitAdminPassword() {
+      const pw = document.getElementById('adminPwInput').value;
+      const msg = document.getElementById('adminMsg');
+      const ok = document.getElementById('adminOkBtn');
+      if (!pw) { msg.textContent = '비밀번호를 입력해주세요.'; return; }
+      ok.disabled = true; msg.style.color = 'var(--text-secondary)'; msg.textContent = '확인 중…';
+      try {
+        await firebase.auth().signInWithEmailAndPassword(adminEmail, pw);
+        document.getElementById('adminPwInput').value = '';
+        resetViewportZoom();
+        document.getElementById('adminModal').classList.remove('open');
+        showToast('🔓 관리자 모드 켜짐 — 이제 저장하면 클라우드에도 반영돼요.', 4000);
+      } catch (e) {
+        msg.style.color = '#ff9b9b'; msg.textContent = adminErrorText(e);
+      }
+      ok.disabled = false;
+    }
+    document.getElementById('adminOkBtn').onclick = submitAdminPassword;
+    document.getElementById('adminPwInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAdminPassword(); });
 
     const metroModal = document.getElementById('metroModal');
     document.getElementById('menuOpenMetroBtn').onclick = () => {
@@ -3271,7 +3373,17 @@
         await deleteStored('pitch_overrides', currentSong.id);
         await deleteStored('pdf_cache', `file_${currentSong.driveId || currentSong.url}`);
         if (firestoreDb) {
-          try { await firestoreDb.collection('song_settings').doc(currentSong.id).delete(); } catch(e){}
+          try {
+            await firestoreDb.collection('song_settings').doc(currentSong.id).delete();
+          } catch (e) {
+            // 클라우드에서 못 지웠으면(관리자 모드 꺼짐 등) 이 기기에서는 다시 나타나지 않게 숨깁니다.
+            try {
+              const hid = JSON.parse(localStorage.getItem('acappella_hidden') || '[]');
+              hid.push(currentSong.id);
+              localStorage.setItem('acappella_hidden', JSON.stringify(hid));
+            } catch (e2) {}
+            showToast('이 기기에서만 삭제됐어요. 클라우드에서도 지우려면 관리자 모드를 켠 뒤 삭제하세요.', 6000);
+          }
         }
         resetViewportZoom();
         appMenuModal.classList.remove('open');
