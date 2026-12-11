@@ -3665,38 +3665,68 @@
     }, { passive: true });
 
 
-    // 🔍 음원 점검: 입력된 각 링크가 실제로 받아지고 재생 가능한지 하나씩 확인합니다.
-    async function checkAudioSource(rawUrl) {
-      const url = resolvePlayableAudioUrl(rawUrl);
-      const isDrive = !!extractDriveFileId(rawUrl);
-      if (isDrive && !GOOGLE_API_KEY) return { ok: false, msg: '드라이브 API 키가 없어 확인할 수 없어요' };
+    // 🔍 음원 점검: 입력된 각 링크를 하나씩 확인합니다.
+    // 드라이브 링크는 오디오를 내려받지 않고 파일 정보(이름·형식·크기)만 조회합니다.
+    // (아이패드 Safari에서는 Range 요청이나 new Audio() 미리 불러오기가 자주 막혀서 오판이 났었습니다.)
+    async function fetchWithTimeout(url, ms, opts = {}) {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), ms);
+      try { return await fetch(url, { ...opts, signal: ctl.signal }); }
+      finally { clearTimeout(to); }
+    }
+
+    async function checkDriveAudio(driveId) {
+      if (!GOOGLE_API_KEY) return { ok: false, msg: '드라이브 API 키가 없어 확인할 수 없어요' };
+      const metaUrl = `https://www.googleapis.com/drive/v3/files/${driveId}?fields=id,name,mimeType,size&supportsAllDrives=true&key=${GOOGLE_API_KEY}`;
+      let res;
       try {
-        const ctl = new AbortController();
-        const to = setTimeout(() => ctl.abort(), 12000);
-        const res = await fetch(url, { headers: { Range: 'bytes=0-2047' }, signal: ctl.signal });
-        clearTimeout(to);
-        if (res.status === 403) return { ok: false, msg: '권한 없음(403) — 드라이브 공유를 "링크가 있는 모든 사용자"로 바꿔주세요' };
-        if (res.status === 404) return { ok: false, msg: '파일을 찾을 수 없음(404) — 링크가 틀렸거나 삭제됨' };
-        if (!res.ok && res.status !== 206) return { ok: false, msg: `불러오기 실패 (HTTP ${res.status})` };
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        const buf = await res.arrayBuffer();
-        const head = String.fromCharCode(...new Uint8Array(buf.slice(0, 15))).toLowerCase();
-        if (ct.includes('text/html') || head.includes('<') || head.includes('html')) {
-          return { ok: false, msg: '오디오가 아니라 웹페이지가 받아져요 — 공유 설정 또는 링크를 확인하세요' };
+        res = await fetchWithTimeout(metaUrl, 12000);
+      } catch (e) {
+        if (e.name === 'AbortError') return { ok: false, msg: '응답이 너무 느려요 (12초 초과)' };
+        return { ok: false, msg: `드라이브에 연결하지 못했어요 (${e.message || e.name})` };
+      }
+      if (!res.ok) {
+        let reason = '';
+        try { const j = await res.json(); reason = (j && j.error && j.error.message) || ''; } catch (_) {}
+        const r = reason.toLowerCase();
+        if (res.status === 404) return { ok: false, msg: '파일을 찾을 수 없음(404) — 링크가 틀렸거나, 삭제됐거나, 공유가 "링크가 있는 모든 사용자"가 아니에요' };
+        if (res.status === 400 && r.includes('key')) return { ok: false, msg: 'API 키가 올바르지 않아요(400) — config.json의 키를 확인하세요' };
+        if (res.status === 403) {
+          if (r.includes('referer') || r.includes('referrer')) return { ok: false, msg: 'API 키의 웹사이트 제한에 걸렸어요(403) — 구글 클라우드에서 이 사이트 주소를 허용하세요' };
+          if (r.includes('has not been used') || r.includes('disabled') || r.includes('permission denied on the service')) return { ok: false, msg: 'API 키에 Drive API 사용 권한이 없어요(403) — 구글 클라우드 콘솔에서 Drive API를 켜고 키 제한을 확인하세요' };
+          if (r.includes('quota') || r.includes('rate')) return { ok: false, msg: 'API 사용량 한도 초과(403) — 잠시 후 다시 시도하세요' };
+          return { ok: false, msg: `권한 없음(403) — 드라이브 공유를 "링크가 있는 모든 사용자"로 바꿔주세요${reason ? ' · ' + reason : ''}` };
         }
-        if (buf.byteLength < 100) return { ok: false, msg: '파일이 비어 있어요' };
+        return { ok: false, msg: `확인 실패 (HTTP ${res.status})${reason ? ' · ' + reason : ''}` };
+      }
+      let meta = {};
+      try { meta = await res.json(); } catch (_) {}
+      const mt = (meta.mimeType || '').toLowerCase();
+      if (mt && !mt.startsWith('audio/') && !mt.startsWith('video/') && mt !== 'application/octet-stream') {
+        return { ok: false, msg: `오디오 파일이 아니에요 (${meta.mimeType})${meta.name ? ' · ' + meta.name : ''}` };
+      }
+      if (meta.size !== undefined && Number(meta.size) < 100) return { ok: false, msg: '파일이 비어 있어요' };
+      return { ok: true, msg: `정상${meta.name ? ' · ' + meta.name : ''}` };
+    }
+
+    async function checkAudioSource(rawUrl) {
+      const driveId = extractDriveFileId(rawUrl);
+      if (driveId) return checkDriveAudio(driveId);
+      // 드라이브가 아닌 외부 링크
+      const url = resolvePlayableAudioUrl(rawUrl);
+      try {
+        const res = await fetchWithTimeout(url, 12000);
+        if (res.status === 403) return { ok: false, msg: '권한 없음(403) — 링크 공유 설정을 확인하세요' };
+        if (res.status === 404) return { ok: false, msg: '파일을 찾을 수 없음(404) — 링크가 틀렸거나 삭제됨' };
+        if (!res.ok) return { ok: false, msg: `불러오기 실패 (HTTP ${res.status})` };
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        try { res.body && res.body.cancel && res.body.cancel(); } catch (_) {}
+        if (ct.includes('text/html')) return { ok: false, msg: '오디오가 아니라 웹페이지가 받아져요 — 링크를 확인하세요' };
         return { ok: true, msg: '정상' };
       } catch (e) {
         if (e.name === 'AbortError') return { ok: false, msg: '응답이 너무 느려요 (12초 초과)' };
-        // 직접 fetch가 막힌(CORS) 외부 링크는 재생 가능 여부만 확인합니다.
-        return new Promise(resolve => {
-          const a = new Audio();
-          const t = setTimeout(() => { a.src = ''; resolve({ ok: false, msg: '인터넷 또는 링크 문제로 확인 불가' }); }, 12000);
-          a.preload = 'metadata';
-          a.onloadedmetadata = () => { clearTimeout(t); resolve({ ok: true, msg: '재생 가능 (직접 점검은 제한됨)' }); };
-          a.onerror = () => { clearTimeout(t); resolve({ ok: false, msg: '불러오지 못함 — 링크 또는 네트워크 확인' }); };
-          a.src = url;
-        });
+        // 외부 사이트가 직접 확인을 막은 경우: 오류로 세지 않고 재생으로 확인하도록 안내합니다.
+        return { ok: null, msg: '이 사이트는 직접 점검을 막아요 — 재생 버튼으로 확인해주세요' };
       }
     }
 
@@ -3730,8 +3760,9 @@
       let bad = 0;
       await Promise.all(rows.map(async (r, i) => {
         const res = await r.run();
-        if (!res.ok) bad++;
-        document.getElementById(`chk_${i}`).innerHTML = `${res.ok ? '✅' : '❌'} <b>${escapeHtml(r.label)}</b> — ${escapeHtml(res.msg)}`;
+        if (res.ok === false) bad++;
+        const icon = res.ok === true ? '✅' : res.ok === null ? '⚠️' : '❌';
+        document.getElementById(`chk_${i}`).innerHTML = `${icon} <b>${escapeHtml(r.label)}</b> — ${escapeHtml(res.msg)}`;
       }));
       box.insertAdjacentHTML('beforeend', `<div style="margin-top:4px;color:${bad ? '#ff9b9b' : '#8fe3a1'};">${bad ? `문제 ${bad}건 발견` : '모두 정상이에요'}</div>`);
       btn.disabled = false;
