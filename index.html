@@ -212,6 +212,13 @@
     .fav-btn.on { color:#f2d675; }
     .ab-btn { border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-secondary); border-radius:6px; font-size:10.5px; padding:2px 6px; min-height:24px; white-space:nowrap; }
     .ab-btn.on { background:rgba(212,175,55,0.2); border-color:rgba(212,175,55,0.7); color:#f2d675; font-weight:700; }
+    .am-row { padding:8px 0; border-top:1px solid rgba(255,255,255,0.07); }
+    .am-row .am-top { display:flex; align-items:center; gap:6px; }
+    .am-row .am-name { font-size:11.5px; color:var(--text-secondary); word-break:break-all; margin-top:3px; line-height:1.4; }
+    .am-row button { padding:3px 8px; font-size:11px; min-height:28px; }
+    .am-pick { display:flex; align-items:center; gap:6px; padding:6px 0; border-top:1px solid rgba(255,255,255,0.07); font-size:12px; color:#fff; }
+    .am-pick .am-pn { flex:1; word-break:break-all; line-height:1.35; }
+    .am-pick small { color:var(--text-secondary); display:block; font-size:10.5px; }
     .mix-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid rgba(255,255,255,0.07); }
     .mix-row .mix-name { width:38px; font-size:12px; font-weight:700; color:#fff; }
     .mix-row input[type=range] { flex:1; }
@@ -1069,11 +1076,36 @@
       <p style="font-size:11.5px; color:var(--text-secondary); margin:-6px 0 6px; line-height:1.5;">파트 음원을 동시에 재생합니다. 슬라이더로 볼륨을, 🎧로 그 파트만 들을 수 있어요.</p>
       <div id="mixerStatus" style="font-size:12px; color:var(--text-secondary); min-height:16px;"></div>
       <div id="mixerRows"></div>
+      <div style="margin-top:6px;"><button id="mixerLinkBtn" type="button" style="font-size:12px;">🔗 파트별 연결 파일 확인·변경</button></div>
       <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
         <button id="mixerPlayBtn" class="btn-gold" type="button" style="min-width:64px;">▶ 재생</button>
         <button id="mixerRestartBtn" type="button">⏮</button>
         <span id="mixerTime" style="font-size:12px; color:var(--text-secondary);">0:00 / 0:00</span>
         <button id="mixerCloseBtn" type="button" style="margin-left:auto;">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="audioMapModal">
+    <div class="modal">
+      <h3>🔗 파트별 음원 연결</h3>
+      <div id="amSongTitle" style="font-size:12px; color:var(--text-secondary); margin:-6px 0 6px;"></div>
+      <div id="amMain">
+        <div id="amRows"></div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+          <button id="amCancelBtn" type="button">취소</button>
+          <button id="amSaveBtn" class="btn-gold" type="button">저장</button>
+        </div>
+      </div>
+      <div id="amPicker" style="display:none;">
+        <div id="amPickTitle" style="font-size:13px; font-weight:700; color:#fff; margin-bottom:6px;"></div>
+        <input id="amSearch" type="search" placeholder="파일 이름 검색" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+        <div id="amList" style="max-height:38vh; overflow:auto; margin-top:6px;"></div>
+        <input id="amLink" type="url" placeholder="또는 링크 직접 붙여넣기 (드라이브/직접 주소)" style="width:100%; margin-top:8px; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+          <button id="amPickBack" type="button">뒤로</button>
+          <button id="amLinkOk" type="button">링크로 지정</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2168,12 +2200,14 @@
 
                 const meta = parseFileName(folder.name);
                 const partAudios = {};
+                const audioFiles = [];
                 let youtubeUrl = extractYouTubeId(folder.description) ? folder.description : null;
 
                 subFiles.forEach(f => {
                   const isAudio = (f.mimeType && f.mimeType.startsWith('audio/')) ||
                                   /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(f.name);
                   if (isAudio) {
+                    audioFiles.push({ id: f.id, name: f.name });
                     const part = parsePartFromAudioName(f.name);
                     if (part) {
                       partAudios[part] = `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&key=${GOOGLE_API_KEY}`;
@@ -2196,6 +2230,7 @@
                     title: meta.title,
                     notes: Object.keys(meta.notes).length > 0 ? meta.notes : pdfMeta.notes,
                     partAudioUrls: partAudios,
+                    audioFiles,
                     youtubeUrl: youtubeUrl
                   };
                 } else {
@@ -2207,6 +2242,7 @@
                     title: meta.title,
                     notes: meta.notes,
                     partAudioUrls: partAudios,
+                    audioFiles,
                     imagePages: imageFiles,
                     youtubeUrl: youtubeUrl
                   };
@@ -3255,7 +3291,8 @@
       mixer.buffers = {}; mixer.gains = {}; mixer.solo = null; mixer.dur = 0;
       rows.innerHTML = '';
       modal.classList.add('open');
-      const parts = Object.keys(currentSongPartAudios).filter(p => p !== 'ALL' || Object.keys(currentSongPartAudios).length === 1);
+      const parts = ['S', 'A', 'T', 'BAR', 'B', 'ALL'].filter(p => currentSongPartAudios[p]);
+      const hasOthers = parts.some(p => p !== 'ALL');
       if (parts.length === 0) { status.textContent = '이 곡에는 파트별 음원이 없어요.'; return; }
       const token = ++mixer.token;
       const ctx = getAudioContext();
@@ -3272,13 +3309,16 @@
           const g = ctx.createGain();
           g.connect(ctx.destination);
           mixer.gains[p] = g;
-          mixer.vols[p] = mixer.vols[p] ?? 1;
+          mixer.vols[p] = mixer.vols[p] ?? ((p === 'ALL' && hasOthers) ? 0 : 1);
           mixer.dur = Math.max(mixer.dur, buf.duration);
           const row = document.createElement('div');
           row.className = 'mix-row';
+          row.style.flexWrap = 'wrap';
           row.innerHTML = `<span class="mix-name">${escapeHtml(p)}</span>
             <input type="range" min="0" max="1" step="0.01" value="${mixer.vols[p]}" aria-label="${escapeHtml(p)} 볼륨" />
-            <button type="button" data-solo="${escapeHtml(p)}" title="이 파트만 듣기">🎧</button>`;
+            <button type="button" data-solo="${escapeHtml(p)}" title="이 파트만 듣기">🎧</button>
+            <div class="am-name" style="width:100%; font-size:10.5px; color:var(--text-secondary);">${fmtTime(buf.duration)} · <span data-fname>…</span></div>`;
+          fileNameFor(raw).then(n => { const el = row.querySelector('[data-fname]'); if (el) el.textContent = n || '(이름 모름)'; });
           row.querySelector('input').oninput = (e) => { mixer.vols[p] = parseFloat(e.target.value); mixerApplyGains(); };
           row.querySelector('button').onclick = (e) => {
             mixer.solo = (mixer.solo === p) ? null : p;
@@ -3290,7 +3330,7 @@
           console.warn(`[${p}] 믹서 준비 실패:`, e.message);
           const bad = document.createElement('div');
           bad.className = 'mix-row'; bad.style.color = '#ff9b9b'; bad.style.fontSize = '12px';
-          bad.textContent = `${p}: 불러오지 못했어요 (${e.message || '디코딩 실패'})`;
+          bad.textContent = `${p}: 불러오지 못했어요 (${e.message || e.name || '디코딩 실패'}) — 연결된 파일을 확인해 주세요.`;
           rows.appendChild(bad);
         }
       }
@@ -3299,6 +3339,7 @@
       mixerPaintTime();
     }
     document.getElementById('audioMixBtn').onclick = openMixer;
+    document.getElementById('mixerLinkBtn').onclick = () => openAudioMap();
     document.getElementById('mixerPlayBtn').onclick = () => {
       if (!Object.keys(mixer.buffers).length) return;
       if (mixer.playing) mixerStop(true); else mixerStart();
@@ -3313,6 +3354,152 @@
       mixerStop(false);
       resetViewportZoom();
       document.getElementById('mixerModal').classList.remove('open');
+    };
+
+    // 🔗 파트별 음원 연결: 각 파트가 어떤 파일에 연결돼 있는지 보고, 폴더의 음원 파일 중에서 직접 골라 지정합니다.
+    const AM_PARTS = ['S', 'A', 'T', 'BAR', 'B', 'ALL'];
+    const driveNameCache = new Map();
+    let amDraft = {};
+    let amPickPart = null;
+    let amPreview = null;
+    function knownAudioFiles() {
+      const own = (currentSong && currentSong.audioFiles) || [];
+      const seen = new Set(own.map(f => f.id));
+      const others = [];
+      allSongs.forEach(s => (s.audioFiles || []).forEach(f => {
+        if (!seen.has(f.id)) { seen.add(f.id); others.push({ id: f.id, name: f.name, from: s.title }); }
+      }));
+      return { own, others };
+    }
+    async function fileNameFor(raw) {
+      if (!raw) return '';
+      const id = extractDriveFileId(raw);
+      if (!id) { try { return decodeURIComponent(String(raw).split('?')[0].split('/').pop() || raw); } catch (e) { return String(raw); } }
+      if (driveNameCache.has(id)) return driveNameCache.get(id);
+      let name = null;
+      for (const s of allSongs) { const f = (s.audioFiles || []).find(x => x.id === id); if (f) { name = f.name; break; } }
+      if (!name && GOOGLE_API_KEY) {
+        try {
+          const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name&key=${GOOGLE_API_KEY}`);
+          if (r.ok) name = (await r.json()).name;
+        } catch (e) {}
+      }
+      name = name || `(파일 이름을 읽지 못함 · ${id.slice(0, 8)}…)`;
+      driveNameCache.set(id, name);
+      return name;
+    }
+    function stopAmPreview() { if (amPreview) { try { amPreview.pause(); } catch (e) {} amPreview = null; } }
+    function renderAudioMapRows() {
+      const rows = document.getElementById('amRows');
+      rows.innerHTML = '';
+      AM_PARTS.forEach(p => {
+        const raw = amDraft[p] || '';
+        const row = document.createElement('div');
+        row.className = 'am-row';
+        row.innerHTML = `<div class="am-top"><b style="width:34px; color:#fff; font-size:12px;">${p}</b>
+          <button type="button" data-a="pick">${raw ? '바꾸기' : '고르기'}</button>
+          ${raw ? '<button type="button" data-a="play">▶ 듣기</button><button type="button" data-a="clear">해제</button>' : ''}</div>
+          <div class="am-name">${raw ? '불러오는 중…' : '연결된 파일 없음'}</div>`;
+        row.querySelector('[data-a=pick]').onclick = () => openAmPicker(p);
+        const clr = row.querySelector('[data-a=clear]');
+        if (clr) clr.onclick = () => { amDraft[p] = ''; renderAudioMapRows(); };
+        const pl = row.querySelector('[data-a=play]');
+        if (pl) pl.onclick = () => previewAudio(raw, pl);
+        if (raw) fileNameFor(raw).then(n => { const el = row.querySelector('.am-name'); if (el) el.textContent = n; });
+        rows.appendChild(row);
+      });
+    }
+    function previewAudio(raw, btn) {
+      if (amPreview) { stopAmPreview(); if (btn) btn.textContent = '▶ 듣기'; return; }
+      const a = new Audio(resolvePlayableAudioUrl(raw));
+      amPreview = a;
+      if (btn) btn.textContent = '■ 멈춤';
+      a.onended = () => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; };
+      a.onerror = () => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; showToast('이 파일은 재생할 수 없어요.', 3000); };
+      a.play().catch(() => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; });
+      setTimeout(() => { if (amPreview === a) { stopAmPreview(); if (btn) btn.textContent = '▶ 듣기'; } }, 10000);
+    }
+    function openAudioMap() {
+      if (!currentSong) return;
+      amDraft = {};
+      AM_PARTS.forEach(p => { if ((currentSong.partAudioUrls || {})[p]) amDraft[p] = currentSong.partAudioUrls[p]; });
+      document.getElementById('amSongTitle').textContent = currentSong.title;
+      document.getElementById('amMain').style.display = 'block';
+      document.getElementById('amPicker').style.display = 'none';
+      renderAudioMapRows();
+      document.getElementById('audioMapModal').classList.add('open');
+    }
+    function renderAmList() {
+      const q = document.getElementById('amSearch').value.trim().toLowerCase();
+      const list = document.getElementById('amList');
+      list.innerHTML = '';
+      const { own, others } = knownAudioFiles();
+      const add = (f, from) => {
+        if (q && !f.name.toLowerCase().includes(q)) return;
+        const d = document.createElement('div');
+        d.className = 'am-pick';
+        d.innerHTML = `<div class="am-pn">${escapeHtml(f.name)}${from ? `<small>다른 곡 폴더: ${escapeHtml(from)}</small>` : ''}</div>
+          <button type="button" data-a="play">▶</button><button type="button" class="btn-gold" data-a="sel">선택</button>`;
+        const url = `https://drive.google.com/file/d/${f.id}/view`;
+        d.querySelector('[data-a=play]').onclick = (e) => previewAudio(url, e.currentTarget);
+        d.querySelector('[data-a=sel]').onclick = () => { stopAmPreview(); amDraft[amPickPart] = url; closeAmPicker(); };
+        list.appendChild(d);
+      };
+      if (own.length) { const h = document.createElement('div'); h.style.cssText = 'font-size:11px;color:var(--text-secondary);margin:4px 0;'; h.textContent = '이 곡 폴더의 음원'; list.appendChild(h); own.forEach(f => add(f)); }
+      if (others.length) { const h = document.createElement('div'); h.style.cssText = 'font-size:11px;color:var(--text-secondary);margin:8px 0 4px;'; h.textContent = '다른 곡 폴더의 음원'; list.appendChild(h); others.forEach(f => add(f, f.from)); }
+      if (!own.length && !others.length) list.innerHTML = '<div style="font-size:12px;color:var(--text-secondary);padding:8px 0;">목록에 음원 파일이 없어요. 아래에 링크를 직접 붙여넣어 주세요.</div>';
+    }
+    function openAmPicker(part) {
+      stopAmPreview();
+      amPickPart = part;
+      document.getElementById('amPickTitle').textContent = `${part} 파트에 연결할 파일 선택`;
+      document.getElementById('amSearch').value = '';
+      document.getElementById('amLink').value = '';
+      document.getElementById('amMain').style.display = 'none';
+      document.getElementById('amPicker').style.display = 'block';
+      renderAmList();
+    }
+    function closeAmPicker() {
+      stopAmPreview();
+      document.getElementById('amPicker').style.display = 'none';
+      document.getElementById('amMain').style.display = 'block';
+      renderAudioMapRows();
+    }
+    document.getElementById('amSearch').oninput = renderAmList;
+    document.getElementById('amPickBack').onclick = closeAmPicker;
+    document.getElementById('amLinkOk').onclick = () => {
+      const v = document.getElementById('amLink').value.trim();
+      if (!v) { showToast('링크를 입력해주세요.', 2000); return; }
+      amDraft[amPickPart] = extractDriveFileId(v) ? `https://drive.google.com/file/d/${extractDriveFileId(v)}/view` : v;
+      closeAmPicker();
+    };
+    document.getElementById('amCancelBtn').onclick = () => {
+      stopAmPreview(); resetViewportZoom();
+      document.getElementById('audioMapModal').classList.remove('open');
+    };
+    document.getElementById('amSaveBtn').onclick = async () => {
+      if (!currentSong) return;
+      stopAmPreview();
+      const saved = {}, mem = {};
+      AM_PARTS.forEach(p => { saved[p] = amDraft[p] || ''; if (amDraft[p]) mem[p] = amDraft[p]; });
+      const payload = {
+        songId: currentSong.id,
+        notes: currentSong.notes || {},
+        youtubeUrl: currentSong.youtubeUrl || null,
+        partAudioUrls: saved, // 빈 값('')은 폴더 자동 인식으로 잡힌 파일도 연결 해제하라는 뜻입니다.
+        updatedAt: Date.now()
+      };
+      await putStored('pitch_overrides', payload);
+      const cloudOk = await saveSongDataToFirestore(currentSong.id, payload);
+      cloudSaveToast(cloudOk);
+      currentSong.partAudioUrls = mem;
+      const t = allSongs.find(x => x.id === currentSong.id);
+      if (t) t.partAudioUrls = mem;
+      resetViewportZoom();
+      document.getElementById('audioMapModal').classList.remove('open');
+      const mixerOpen = document.getElementById('mixerModal').classList.contains('open');
+      loadSongAudioTracks(currentSong);
+      if (mixerOpen) openMixer();
     };
 
     const rates = [1.0, 1.2, 0.8];
