@@ -3706,6 +3706,18 @@
         return { ok: false, msg: `오디오 파일이 아니에요 (${meta.mimeType})${meta.name ? ' · ' + meta.name : ''}` };
       }
       if (meta.size !== undefined && Number(meta.size) < 100) return { ok: false, msg: '파일이 비어 있어요' };
+      // 파일 정보는 보여도 실제 내려받기(재생)가 막히는 경우가 있어 한 번 더 확인합니다.
+      // (구글이 API 키 다운로드를 "자동 요청"으로 보고 403 안내 페이지를 돌려주면 브라우저에선 연결 실패로 보입니다.)
+      try {
+        const m = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${driveId}?alt=media&key=${GOOGLE_API_KEY}`, 12000);
+        try { m.body && m.body.cancel && m.body.cancel(); } catch (_) {}
+        const mct = (m.headers.get('content-type') || '').toLowerCase();
+        if (!m.ok && m.status !== 206) return { ok: false, msg: `파일은 있지만 내려받기가 막혔어요 (HTTP ${m.status})${meta.name ? ' · ' + meta.name : ''}` };
+        if (mct.includes('text/html')) return { ok: false, msg: `파일은 있지만 오디오 대신 웹페이지가 받아져요${meta.name ? ' · ' + meta.name : ''}` };
+      } catch (e) {
+        if (e.name === 'AbortError') return { ok: false, msg: `파일은 있지만 내려받기가 너무 느려요${meta.name ? ' · ' + meta.name : ''}` };
+        return { ok: false, msg: `파일은 있지만 구글이 내려받기를 막고 있어요 (재생 불가)${meta.name ? ' · ' + meta.name : ''}` };
+      }
       return { ok: true, msg: `정상${meta.name ? ' · ' + meta.name : ''}` };
     }
 
