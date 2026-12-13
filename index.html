@@ -995,6 +995,51 @@
     .am-row, .mix-row, .am-pick { border-top-color: var(--border-subtle); }
     .am-pick, .mix-row .mix-name { color: var(--navy); }
   </style>
+  <style id="magTheme2">
+    /* ===== 시안 2단계: 하단 탭바 / 팀 페이지 / 목록 행 / 뷰어 헤더 ===== */
+    #libraryView { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+    #libAddNewBtn { width: 42px; height: 42px; padding: 0; border-radius: 50%; background: var(--navy); border: none; color: #F2F5FA; justify-content: center; }
+    #libAddNewBtn span { display: none; }
+    #libAddNewBtn svg { width: 20px; height: 20px; }
+    #libTeamBtn { display: none; }
+    #libRefreshBtn { border: none; background: transparent; color: var(--text-secondary); }
+    .search-box { margin-top: 4px; }
+    .search-input { background: transparent; border: none; border-bottom: 1.5px solid var(--navy); border-radius: 0; padding-left: 30px; }
+    .search-icon { left: 4px; }
+    .song-main-info .song-meta-row { display: none; }
+    .song-parts { font-size: 12px; color: var(--text-secondary); margin-top: 4px; letter-spacing: .02em; }
+    .song-parts .au { color: var(--gold-ink); font-weight: 700; margin-left: 6px; }
+    .folder-tag-icon { display: none; }
+    /* 하단 탭바 */
+    #magTabBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3000; display: flex; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #F2F5FA; border-top: 1px solid rgba(56,68,94,0.12); }
+    body.in-viewer #magTabBar { display: none; }
+    #magTabBar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; padding: 2px 0; color: #6B7287; font-size: 11px; font-weight: 500; border-radius: 0; }
+    #magTabBar button.on { color: #38445E; font-weight: 700; }
+    #magTabBar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    /* 일정·투표: 전체화면 페이지 */
+    #teamModal { background: #F2F5FA; backdrop-filter: none; -webkit-backdrop-filter: none; align-items: stretch; justify-content: stretch; padding: 0; }
+    #teamModal .modal { width: 100%; max-width: none; height: 100%; max-height: none !important; border: none; border-radius: 0; box-shadow: none; background: #F2F5FA; padding: calc(var(--safe-top) + 20px) 24px calc(96px + env(safe-area-inset-bottom, 0px)); }
+    #teamModal .modal h3 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; font-weight: 700; }
+    #teamModal .modal h3::before { content: 'TEAM'; display: block; font-family: inherit; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; margin-bottom: 6px; }
+    #teamCloseBtn { display: none; }
+    #teamBackBtn { border: none; background: none; color: var(--navy); padding-left: 0; }
+    .tm-card { border: none; border-top: 2px solid var(--navy); border-radius: 0; background: transparent; padding: 14px 0 6px; }
+    .tm-tabs { margin-bottom: 8px; }
+    /* 악보 화면 헤더 */
+    #backToLibBtn span { display: none; }
+    #backToLibBtn { background: none; border: none; padding: 5px !important; color: var(--navy); }
+    #backToLibBtn svg { width: 22px; height: 22px; }
+    .viewer-song-name { font-size: 18px; font-weight: 700; }
+    header { gap: 8px; }
+    header .header-row:nth-child(2) { background: #fff; border: 1px solid rgba(56,68,94,0.12); border-radius: 22px; padding: 4px 8px; }
+    header .header-row:nth-child(2) .pitch-capsule { border: none; background: transparent; }
+    .song-title-text span { white-space: normal; }
+    #viewerView header .header-row:first-child button { min-width: 0; min-height: 0; width: 36px; height: 36px; padding: 0 !important; justify-content: center; }
+    #viewerView header .header-row:first-child #metroToggleBtn { width: auto; padding: 0 7px !important; }
+    #prevPage, #nextPage { min-width: 0; min-height: 0; width: 28px; height: 28px; padding: 0 !important; justify-content: center; }
+    #drawingToolbar { top: calc(var(--safe-top) + 108px); }
+    body.focus-mode #drawingToolbar { top: calc(var(--safe-top) + 8px); }
+  </style>
 </head>
 <body>
 
@@ -1038,6 +1083,13 @@
     </span>
     <button id="iosAddHintClose">닫기</button>
   </div>
+
+  <nav id="magTabBar" aria-label="하단 메뉴">
+    <button type="button" id="tabLib" class="on"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>악보</span></button>
+    <button type="button" id="tabEvents"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>일정</span></button>
+    <button type="button" id="tabPolls"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>투표</span></button>
+    <button type="button" id="tabMore"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg><span>더보기</span></button>
+  </nav>
 
   <div class="view-screen" id="viewerView">
     <header>
@@ -1182,7 +1234,7 @@
 
   <div class="modal-backdrop" id="teamModal">
     <div class="modal" style="max-height:88vh; display:flex; flex-direction:column;">
-      <h3>📅 일정 · 🗳️ 투표</h3>
+      <h3>일정 · 투표</h3>
       <div id="teamMe" style="font-size:12.5px; margin:-4px 0 2px;"></div>
       <div id="teamBody" style="overflow:auto; flex:1; min-height:0; -webkit-overflow-scrolling:touch;"></div>
       <div style="display:flex; justify-content:space-between; margin-top:8px;">
@@ -2224,6 +2276,7 @@
       document.body.classList.remove('focus-mode');
       viewerView.classList.remove('active');
       libraryView.classList.add('active');
+      document.body.classList.remove('in-viewer');
       guideAudio.pause();
       closeYouTubePlayer();
       releaseWakeLock();
@@ -2235,6 +2288,7 @@
       resetViewportZoom();
       libraryView.classList.remove('active');
       viewerView.classList.add('active');
+      document.body.classList.add('in-viewer');
       iosAddHint.classList.remove('show');
       acquireWakeLock();
     }
@@ -2492,6 +2546,7 @@
               ` : ''}
               <span>${escapeHtml(song.title)}</span>
             </div>
+            <div class="song-parts">${escapeHtml(partsOrder.filter(p => notes[p]).join(' · ') || '첫 음 미지정')}${hasAudio ? '<span class="au">♪</span>' : ''}</div>
             <div class="song-meta-row">
               <span class="meta-chip">${formatLabel}</span>
               <span class="meta-chip">${escapeHtml(pitchText)}</span>
@@ -4254,9 +4309,7 @@
         : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
     }
     function tmListHtml() {
-      const tabs = `<div class="tm-tabs">
-        <button type="button" data-act="tab" data-t="events" class="${TM.tab === 'events' ? 'on' : ''}">📅 일정·출석</button>
-        <button type="button" data-act="tab" data-t="polls" class="${TM.tab === 'polls' ? 'on' : ''}">🗳️ 투표</button>
+      const tabs = !adminUser ? '' : `<div class="tm-tabs">
         ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">👥 단원</button>` : ''}</div>`;
       if (TM.tab === 'events') {
         const today = tmToday();
@@ -4537,6 +4590,31 @@
     }
     tmEl('menuTeamBtn').onclick = openTeam;
     tmEl('libTeamBtn').onclick = openTeam;
+
+    // ===== 하단 탭바 =====
+    (function () {
+      const bar = document.getElementById('magTabBar');
+      const set = (id) => bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.id === id));
+      const team = () => tmEl('teamModal');
+      const openTab = (t, id) => {
+        appMenuModal.classList.remove('open');
+        TM.tab = t; TM.view = 'list';
+        if (team().classList.contains('open')) teamRender(); else openTeam();
+        set(id);
+      };
+      document.getElementById('tabLib').onclick = () => {
+        resetViewportZoom(); team().classList.remove('open'); appMenuModal.classList.remove('open'); set('tabLib');
+      };
+      document.getElementById('tabEvents').onclick = () => openTab('events', 'tabEvents');
+      document.getElementById('tabPolls').onclick = () => openTab('polls', 'tabPolls');
+      document.getElementById('tabMore').onclick = () => { appMenuModal.classList.add('open'); set('tabMore'); };
+      // 메뉴/팀 창이 닫히면 현재 위치에 맞게 표시를 되돌립니다.
+      new MutationObserver(() => {
+        if (appMenuModal.classList.contains('open')) set('tabMore');
+        else if (team().classList.contains('open')) set(TM.tab === 'polls' ? 'tabPolls' : 'tabEvents');
+        else set('tabLib');
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    })();
 
     const metroModal = document.getElementById('metroModal');
     document.getElementById('menuOpenMetroBtn').onclick = () => {
