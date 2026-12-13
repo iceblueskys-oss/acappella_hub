@@ -1113,20 +1113,6 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="teamIdModal">
-    <div class="modal">
-      <h3>👤 본인 확인</h3>
-      <div style="font-size:12px; color:var(--text-secondary); line-height:1.5;">이름을 고르고 PIN(숫자 4~6자리)을 입력하세요.<br>처음이면 입력한 번호가 내 PIN으로 정해지고, 이후엔 같은 번호를 입력합니다. 잊었다면 관리자에게 초기화를 요청하세요.</div>
-      <select id="teamIdSel" class="tm-in" style="margin-top:10px;"></select>
-      <input id="teamIdPin" class="tm-in" type="password" inputmode="numeric" maxlength="6" placeholder="PIN (숫자 4~6자리)" autocomplete="off" />
-      <div id="teamIdMsg" style="font-size:12px; min-height:16px; color:#ff9b9b;"></div>
-      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
-        <button id="teamIdCancel" type="button">취소</button>
-        <button id="teamIdOk" class="btn-gold" type="button">확인</button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-backdrop" id="audioMapModal">
     <div class="modal">
       <h3>🔗 파트별 음원 연결</h3>
@@ -1365,6 +1351,8 @@
     let GOOGLE_API_KEY = "";
     let DRIVE_FOLDER_ID = "";
     let firestoreDb = null;
+    // 단원(익명 로그인) 전용 별도 Firebase 앱: 관리자 로그인과 세션이 섞이지 않게 분리
+    let memberApp = null, memberAuth = null, memberDb = null;
 
     // Firestore(클라우드 동기화)에서 불러온 값은 인증 없이 누구나 쓸 수 있는 문서이므로
     // 제목/음정 등을 innerHTML로 그릴 때 반드시 이스케이프해서 저장형 XSS를 막습니다.
@@ -1407,6 +1395,12 @@
               firebase.initializeApp(config.firebase);
             }
             firestoreDb = firebase.firestore();
+            try {
+              memberApp = firebase.apps.find(x => x.name === 'member') || firebase.initializeApp(config.firebase, 'member');
+              memberAuth = memberApp.auth();
+              memberDb = memberApp.firestore();
+              try { memberDb.settings({ experimentalForceLongPolling: true }); } catch (e) {}
+            } catch (me) { console.warn('단원 인증 초기화 오류:', me.message); }
             adminEmail = (config.adminEmail || ADMIN_EMAIL_DEFAULT).trim();
             initAdminAuth();
           } catch (fbErr) {
@@ -1521,12 +1515,12 @@
       const lb = document.getElementById('menuAdminLabel');
       if (lb) lb.textContent = adminUser ? '🔓 관리자 모드 켜짐 (누르면 잠금)' : '🔑 관리자 모드 켜기 (클라우드 저장용)';
       const tm = document.getElementById('teamModal');
-      if (tm && tm.classList.contains('open') && typeof teamRender === 'function') teamRender();
+      if (tm && tm.classList.contains('open') && typeof tmLoad === 'function') tmLoad();
     }
     function initAdminAuth() {
       try {
         if (!firebase.auth) return;
-        firebase.auth().onAuthStateChanged(u => { adminUser = u || null; updateAdminUI(); });
+        firebase.auth().onAuthStateChanged(u => { adminUser = (u && !u.isAnonymous) ? u : null; updateAdminUI(); });
       } catch (e) { console.warn('관리자 인증 초기화 실패:', e.message); }
     }
     function adminErrorText(err) {
@@ -4091,20 +4085,21 @@
 
 
     // ===== 📅 일정 · 🗳️ 투표 · 출석 =====
-    // 컬렉션: members(단원 명단, 관리자만 쓰기) / member_pins(본인이 처음 한 번만 생성) /
+    // 컬렉션: members(단원 명단, 관리자만 쓰기) / team_pass(입장코드 통과 기기) / claimed·claims(이름↔기기 연결) /
     //        polls/{id}/votes/{memberId} (문서 ID = 단원 ID → 1인 1표) / events/{id}/attendance/{memberId}
-    const TM = { members: [], polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, editVote: false, loading: false, err: '', fails: 0, lockUntil: 0 };
-    const TM_ME_KEY = 'acappella_team_me';
+    const TM = { members: [], claimed: {}, polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, gate: 'code', msg: '', curCode: null, editVote: false, loading: false, err: '' };
     const TM_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
     const tmEl = id => document.getElementById(id);
-    const tmSha = async str => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))].map(x => x.toString(16).padStart(2, '0')).join('');
-    const tmPin = (id, pin) => tmSha('acappella|' + id + '|' + pin);
-    const tmWait = (pr, ms = 10000) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
-    const tmCol = n => firestoreDb.collection(n);
+    const tmWait = (pr, ms = 15000) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
+    // 관리자 모드면 관리자 DB, 아니면 단원(익명 로그인) DB 로 읽고 씁니다.
+    const tmDb = () => adminUser ? firestoreDb : (memberDb || firestoreDb);
+    const tmCol = n => tmDb().collection(n);
+    const tmGet = (label, q) => tmWait(q).catch(e => { try { e.label = label; } catch (x) {} throw e; });
     function tmErr(e) {
       const c = (e && e.code) || '';
-      if (c === 'permission-denied') return '권한이 없어요. (관리자 모드가 꺼져 있거나, 이미 처리된 항목이거나, Firebase 규칙이 아직 게시되지 않았어요)';
-      return '실패: ' + (c || (e && e.message) || '알 수 없는 오류');
+      if (c === 'permission-denied') return '권한이 없어요. (연결이 해제됐거나 입장코드가 바뀌었을 수 있어요. 앱을 새로고침하거나 관리자에게 문의하세요)';
+      if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') return '익명 로그인이 꺼져 있어요. 관리자가 Firebase 콘솔 → Authentication → Sign-in method 에서 "익명"을 켜야 해요.';
+      return '실패: ' + (c || (e && e.message) || '알 수 없는 오류') + (e && e.label ? ' (' + e.label + ')' : '');
     }
     function tmToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function tmDateLabel(ev) {
@@ -4112,90 +4107,69 @@
       const d = new Date(ev.date + 'T00:00:00');
       return `${d.getMonth() + 1}/${d.getDate()}(${TM_DAYS[d.getDay()]})` + (ev.time ? ' ' + ev.time : '');
     }
+    const tmAuthReady = () => new Promise(res => { if (!memberAuth) { res(null); return; } const un = memberAuth.onAuthStateChanged(u => { un(); res(u); }); });
+    const tmMap = d => ({ id: d.id, ...d.data() });
+    async function tmLoadNames() {
+      const [m, c] = await Promise.all([tmGet('members', tmCol('members').get()), tmGet('claimed', tmCol('claimed').get())]);
+      TM.members = m.docs.map(tmMap).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+      TM.claimed = {}; c.docs.forEach(d => { TM.claimed[d.id] = (d.data() || {}).uid || '?'; });
+    }
+    async function tmLoadData() {
+      await tmLoadNames();
+      const [p, e] = await Promise.all([tmGet('polls', tmCol('polls').get()), tmGet('events', tmCol('events').get())]);
+      TM.polls = p.docs.map(tmMap).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      TM.events = e.docs.map(tmMap);
+    }
+    // 흐름: 관리자 → 바로 열림 / 단원 → (입장코드) → (이름 선택·기기 연결) → 열림
     async function tmLoad() {
       TM.err = '';
       if (!firestoreDb) { TM.err = '클라우드에 연결되지 않았어요. 인터넷 연결 후 앱을 새로고침해주세요.'; teamRender(); return; }
       TM.loading = true; teamRender();
       try {
-        const [m, p, e] = await tmWait(Promise.all([tmCol('members').get(), tmCol('polls').get(), tmCol('events').get()]));
-        const map = d => ({ id: d.id, ...d.data() });
-        TM.members = m.docs.map(map).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-        TM.polls = p.docs.map(map).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        TM.events = e.docs.map(map);
+        TM.me = null;
+        if (adminUser) { TM.gate = 'ready'; await tmLoadData(); }
+        else {
+          if (!memberDb) throw new Error('인증 모듈 초기화 실패');
+          TM.gate = 'code';
+          const u = await tmWait(tmAuthReady());
+          if (u) {
+            const c = await tmGet('claims', memberDb.collection('claims').doc(u.uid).get());
+            if (c.exists) { TM.me = { id: c.data().memberId, name: c.data().name }; TM.gate = 'ready'; await tmLoadData(); }
+            else {
+              const pass = await tmGet('team_pass', memberDb.collection('team_pass').doc(u.uid).get());
+              if (pass.exists) { TM.gate = 'name'; await tmLoadNames(); }
+            }
+          }
+        }
       } catch (err) { TM.err = tmErr(err); }
       TM.loading = false;
-      tmRestoreMe();
       teamRender();
     }
-    function tmRestoreMe() {
-      TM.me = null;
-      try {
-        const o = JSON.parse(localStorage.getItem(TM_ME_KEY) || 'null');
-        const m = o && TM.members.find(x => x.id === o.id);
-        if (m) TM.me = { id: m.id, name: m.name };
-      } catch (e) {}
-    }
-    // 본인 확인: 이름 + PIN. PIN 해시는 member_pins/{id}에 처음 한 번만 만들어지고, 이후엔 일치 여부만 확인합니다.
-    let tmIdResolve = null;
-    function tmAskIdentity() {
-      return new Promise(res => {
-        if (!TM.members.length) { showToast('아직 등록된 단원이 없어요. 관리자가 단원 명단을 먼저 등록해야 해요.', 5000); res(null); return; }
-        tmIdResolve = res;
-        tmEl('teamIdSel').innerHTML = '<option value="">이름 선택…</option>' + TM.members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('');
-        tmEl('teamIdPin').value = ''; tmEl('teamIdMsg').textContent = '';
-        tmEl('teamIdModal').classList.add('open');
-      });
-    }
-    const tmEnsureMe = async () => TM.me || tmAskIdentity();
-    function tmCloseId(v) {
-      resetViewportZoom();
-      tmEl('teamIdModal').classList.remove('open');
-      if (tmIdResolve) { const r = tmIdResolve; tmIdResolve = null; r(v); }
-    }
-    tmEl('teamIdCancel').onclick = () => tmCloseId(null);
-    tmEl('teamIdOk').onclick = async () => {
-      const msg = tmEl('teamIdMsg'), id = tmEl('teamIdSel').value, pin = tmEl('teamIdPin').value.trim();
-      msg.style.color = '#ff9b9b';
-      if (Date.now() < TM.lockUntil) { msg.textContent = '틀린 횟수가 많아요. 잠시 후 다시 시도해주세요.'; return; }
-      if (!id) { msg.textContent = '이름을 선택해주세요.'; return; }
-      if (!/^\d{4,6}$/.test(pin)) { msg.textContent = 'PIN은 숫자 4~6자리예요.'; return; }
-      const mem = TM.members.find(m => m.id === id);
-      tmEl('teamIdOk').disabled = true; msg.style.color = 'var(--text-secondary)'; msg.textContent = '확인 중…';
-      try {
-        const h = await tmPin(id, pin);
-        const snap = await tmWait(tmCol('member_pins').doc(id).get());
-        if (snap.exists) {
-          if (snap.data().h !== h) {
-            TM.fails++;
-            if (TM.fails >= 5) { TM.fails = 0; TM.lockUntil = Date.now() + 30000; }
-            msg.style.color = '#ff9b9b'; msg.textContent = 'PIN이 달라요.';
-            tmEl('teamIdOk').disabled = false; return;
-          }
-        } else {
-          if (!confirm(`${mem.name}님의 PIN을 이 번호로 처음 정할까요?\n이후 바꾸려면 관리자에게 초기화를 요청해야 해요.`)) { msg.textContent = ''; tmEl('teamIdOk').disabled = false; return; }
-          await tmWait(tmCol('member_pins').doc(id).set({ h, at: Date.now() }));
-        }
-        TM.fails = 0;
-        TM.me = { id, name: mem.name };
-        try { localStorage.setItem(TM_ME_KEY, JSON.stringify({ id })); } catch (e) {}
-        tmEl('teamIdOk').disabled = false;
-        tmCloseId(TM.me);
-        teamRender();
-      } catch (err) {
-        msg.style.color = '#ff9b9b'; msg.textContent = tmErr(err);
-        tmEl('teamIdOk').disabled = false;
+    function tmGateHtml() {
+      if (TM.gate === 'name') {
+        return `<div class="tm-h">내 이름을 선택하세요</div>
+          <div style="font-size:12px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">한 번 고르면 이 기기가 그 이름으로 고정돼요. 다른 사람 이름을 고르지 마세요. (기기를 바꾸면 관리자에게 연결 해제를 요청하세요)</div>`
+          + (TM.members.map(m => TM.claimed[m.id]
+            ? `<div class="tm-card" style="opacity:.45;">${escapeHtml(m.name)}<small>이미 연결됨</small></div>`
+            : `<button type="button" class="tm-card" data-act="claim" data-id="${escapeHtml(m.id)}"><b>${escapeHtml(m.name)}</b></button>`).join('')
+            || '<div class="tm-h">등록된 단원이 없어요. 관리자에게 문의하세요.</div>');
       }
-    };
+      return `<div class="tm-h">단원 확인</div>
+        <div style="font-size:12.5px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">단체방에 공지된 <b>입장코드</b>를 입력하세요. 처음 한 번만 하면 이 기기에 기억돼요.</div>
+        <input id="tmCode" class="tm-in" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="입장코드" />
+        <div style="color:#ff9b9b; font-size:12px; min-height:16px;">${escapeHtml(TM.msg || '')}</div>
+        <button type="button" class="btn-gold" data-act="joinCode">입장</button>`;
+    }
 
     function tmNames(ids) { return ids.map(id => (TM.members.find(m => m.id === id) || {}).name).filter(Boolean); }
     function teamRender() {
       const body = tmEl('teamBody'), back = tmEl('teamBackBtn');
-      tmEl('teamMe').innerHTML = (TM.me
-        ? `👤 <b>${escapeHtml(TM.me.name)}</b> <button type="button" data-act="logout" style="padding:2px 8px; font-size:11px;">다른 사람</button>`
-        : `<button type="button" data-act="login" style="padding:4px 10px; font-size:12px;">👤 본인 확인</button>`) + (adminUser ? ' <span class="tm-badge">🔓 관리자</span>' : '');
+      tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">🔓 관리자</span>'
+        : (TM.me ? `👤 <b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
       if (TM.loading) { body.innerHTML = '<div class="tm-h">불러오는 중…</div>'; return; }
       if (TM.err) { body.innerHTML = `<div style="color:#ff9b9b; font-size:12.5px; line-height:1.5; padding:8px 0;">${escapeHtml(TM.err)}</div><button type="button" data-act="reload">다시 시도</button>`; return; }
+      if (!adminUser && TM.gate !== 'ready') { body.innerHTML = tmGateHtml(); return; }
       const v = TM.view;
       body.innerHTML = v === 'list' ? tmListHtml() : v === 'event' ? tmEventHtml() : v === 'poll' ? tmPollHtml()
         : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
@@ -4221,12 +4195,16 @@
           + (TM.polls.map(card).join('') || '<div class="tm-h">투표가 없어요.</div>');
       }
       // 단원 관리 (관리자)
-      return tabs + `<div class="tm-h">단원 추가 (한 줄에 한 명)</div>
+      return tabs + `<div class="tm-h">입장코드 (단원이 처음 한 번 입력)</div>
+        <div style="font-size:12.5px; margin-bottom:4px;">현재: <b>${TM.curCode === null ? '불러오는 중…' : TM.curCode ? escapeHtml(TM.curCode) : '(아직 없음 — 아래에서 정해주세요)'}</b></div>
+        <div class="tm-row"><input id="tmCodeSet" class="tm-in" style="flex:1; margin:0;" autocapitalize="characters" autocomplete="off" placeholder="새 코드 (영문·숫자 8자 이상 권장)" /><button type="button" class="btn-gold" data-act="saveCode">저장</button></div>
+        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">코드를 바꿔도 이미 입장한 기기는 그대로예요. 새로 입장하는 사람부터 새 코드가 필요해요.</div>
+        <div class="tm-h">단원 추가 (한 줄에 한 명)</div>
         <textarea id="tmNewMembers" class="tm-in" rows="3" placeholder="홍길동&#10;김소프"></textarea>
         <button type="button" class="btn-gold" data-act="addMembers">추가</button>
-        <div class="tm-h">단원 ${TM.members.length}명</div>` +
-        TM.members.map(m => `<div class="tm-row" style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="flex:1;">${escapeHtml(m.name)}</span>
-          <button type="button" data-act="resetPin" data-id="${escapeHtml(m.id)}">PIN 초기화</button>
+        <div class="tm-h">단원 ${TM.members.length}명 · 기기 연결 ${Object.keys(TM.claimed).filter(k => TM.members.some(m => m.id === k)).length}명</div>` +
+        TM.members.map(m => `<div class="tm-row" style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="flex:1;">${escapeHtml(m.name)} <span class="tm-badge ${TM.claimed[m.id] ? '' : 'off'}">${TM.claimed[m.id] ? '연결됨' : '미연결'}</span></span>
+          ${TM.claimed[m.id] ? `<button type="button" data-act="release" data-id="${escapeHtml(m.id)}">연결 해제</button>` : ''}
           <button type="button" data-act="delMember" data-id="${escapeHtml(m.id)}">삭제</button></div>`).join('');
     }
     const tmBack = () => { TM.view = 'list'; TM.cur = null; teamRender(); };
@@ -4249,8 +4227,8 @@
       let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(ev.title || '')}</div>
         <div style="font-size:12.5px; color:var(--text-secondary); margin:4px 0;">${escapeHtml(tmDateLabel(ev))}${ev.place ? ' · ' + escapeHtml(ev.place) : ''}</div>
         ${ev.memo ? `<div style="font-size:13px; line-height:1.5; white-space:pre-wrap; margin:6px 0;">${escapeHtml(ev.memo)}</div>` : ''}
-        <div class="tm-h">내 출석 체크${mine ? ' · 현재: ' + TM_ST[mine.status] : ''}</div>
-        <div class="tm-row">${Object.keys(TM_ST).map(st => `<button type="button" data-act="att" data-st="${st}" class="${mine && mine.status === st ? 'on' : ''}">${TM_ST[st]}</button>`).join('')}</div>
+        ${adminUser ? '<div class="tm-h">관리자 모드: 아래 목록에서 단원별 출석을 수정해요.</div>' : `<div class="tm-h">내 출석 체크${mine ? ' · 현재: ' + TM_ST[mine.status] : ''}</div>
+        <div class="tm-row">${Object.keys(TM_ST).map(st => `<button type="button" data-act="att" data-st="${st}" class="${mine && mine.status === st ? 'on' : ''}">${TM_ST[st]}</button>`).join('')}</div>`}
         ${list('yes')}${list('late')}${list('no')}
         <div class="tm-h">미응답 ${none.length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(none).join(', ')) || '-'}</div>`;
       if (adminUser) {
@@ -4295,7 +4273,7 @@
       const showRes = !!myVote || po.closed || adminUser;
       let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
         <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
-      if ((!myVote || TM.editVote) && !po.closed) {
+      if (!adminUser && (!myVote || TM.editVote) && !po.closed) {
         const prev = new Set((myVote && myVote.choices) || []);
         h += (myVote ? '<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">내 표를 바꾸는 중이에요. 새로 고르고 저장해주세요.</div>' : '')
           + opts.map((o, i) => `<label class="tm-card" style="display:flex; gap:8px; align-items:center;"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" ${prev.has(i) ? 'checked' : ''} style="width:18px; height:18px;" /> <span>${escapeHtml(o)}</span></label>`).join('')
@@ -4334,10 +4312,59 @@
     const tmVal = id => (tmEl(id) ? tmEl(id).value.trim() : '');
     async function tmAct(act, d) {
       try {
-        if (act === 'login') { await tmAskIdentity(); teamRender(); }
-        else if (act === 'logout') { TM.me = null; try { localStorage.removeItem(TM_ME_KEY); } catch (e) {} teamRender(); }
-        else if (act === 'reload') await tmLoad();
-        else if (act === 'tab') { TM.tab = d.t; teamRender(); }
+        if (act === 'reload') await tmLoad();
+        else if (act === 'joinCode') {
+          const code = tmVal('tmCode');
+          if (!code) { showToast('입장코드를 입력해주세요.', 2000); return; }
+          TM.msg = '';
+          try {
+            const u = memberAuth.currentUser || (await tmWait(memberAuth.signInAnonymously())).user;
+            await tmWait(memberDb.collection('team_pass').doc(u.uid).set({ code, at: Date.now() }));
+          } catch (e) {
+            if (e && e.code === 'permission-denied') { TM.msg = '입장코드가 달라요. 다시 확인해주세요.'; teamRender(); return; }
+            throw e;
+          }
+          await tmLoad();
+        }
+        else if (act === 'claim') {
+          const m = TM.members.find(x => x.id === d.id); if (!m) return;
+          if (!confirm(`${m.name}님이 맞나요?\n한 번 연결하면 이 기기가 ${m.name}님으로 고정돼요. (기기를 바꾸면 관리자가 해제해줘야 해요)`)) return;
+          const u = memberAuth.currentUser; if (!u) { showToast('로그인 상태가 풀렸어요. 입장코드부터 다시 해주세요.', 4000); await tmLoad(); return; }
+          const b = memberDb.batch();
+          b.set(memberDb.collection('claimed').doc(m.id), { uid: u.uid, at: Date.now() });
+          b.set(memberDb.collection('claims').doc(u.uid), { memberId: m.id, name: m.name, at: Date.now() });
+          try { await tmWait(b.commit()); }
+          catch (e) {
+            if (e && e.code === 'permission-denied') { showToast('이미 다른 기기에 연결된 이름이에요. 본인이 맞다면 관리자에게 연결 해제를 요청하세요.', 6000); await tmLoad(); return; }
+            throw e;
+          }
+          showToast(`👤 ${m.name}님으로 연결됐어요`, 2500);
+          await tmLoad();
+        }
+        else if (act === 'tab') {
+          TM.tab = d.t; teamRender();
+          if (d.t === 'members' && adminUser) {
+            try { const sn = await tmWait(firestoreDb.collection('config').doc('team').get()); TM.curCode = sn.exists ? (sn.data().code || '') : ''; } catch (e) { TM.curCode = ''; }
+            teamRender();
+          }
+        }
+        else if (act === 'saveCode') {
+          const code = tmVal('tmCodeSet');
+          if (code.length < 6) { showToast('코드는 6자 이상으로 정해주세요. (8자 이상 권장)', 3500); return; }
+          await tmWait(firestoreDb.collection('config').doc('team').set({ code, at: Date.now() }));
+          TM.curCode = code; showToast('🔑 입장코드가 저장됐어요', 2500); teamRender();
+        }
+        else if (act === 'release') {
+          const m = TM.members.find(x => x.id === d.id), uid = TM.claimed[d.id];
+          if (!uid) { showToast('연결된 기기가 없어요.', 2000); return; }
+          if (!confirm(`${m ? m.name : ''}님의 기기 연결을 해제할까요?\n그 기기는 입장코드부터 다시 해야 하고, 이름도 다시 고를 수 있게 돼요.`)) return;
+          const b = firestoreDb.batch();
+          b.delete(firestoreDb.collection('claimed').doc(d.id));
+          b.delete(firestoreDb.collection('claims').doc(uid));
+          b.delete(firestoreDb.collection('team_pass').doc(uid));
+          await tmWait(b.commit());
+          showToast('연결이 해제됐어요', 2000); await tmLoad(); TM.tab = 'members'; teamRender();
+        }
         else if (act === 'event') await tmOpenEvent(d.id);
         else if (act === 'poll') await tmOpenPoll(d.id);
         else if (act === 'newEvent') { TM.cur = null; TM.view = 'eventForm'; teamRender(); }
@@ -4357,7 +4384,7 @@
           await tmWait(tmCol('events').doc(TM.cur).delete());
           await tmLoad(); tmBack();
         }
-        else if (act === 'att') { const me = await tmEnsureMe(); if (me) await tmSetAtt(me.id, me.name, d.st, 'self'); teamRender(); }
+        else if (act === 'att') { if (!TM.me) return; await tmSetAtt(TM.me.id, TM.me.name, d.st, 'self'); teamRender(); }
         else if (act === 'admAtt') { const m = TM.members.find(x => x.id === d.m); await tmSetAtt(d.m, m ? m.name : '', d.st, 'admin'); }
         else if (act === 'savePoll') {
           const title = tmVal('tmPoTitle');
@@ -4370,7 +4397,7 @@
         else if (act === 'vote') {
           const choices = [...document.querySelectorAll('input[name=tmChoice]:checked')].map(x => +x.value);
           if (!choices.length) { showToast('선택지를 골라주세요.', 2000); return; }
-          const me = await tmEnsureMe(); if (!me) return;
+          const me = TM.me; if (!me) return;
           const ref = tmCol('polls').doc(TM.cur).collection('votes').doc(me.id);
           const ex = await tmWait(ref.get());
           if (ex.exists && !TM.editVote) { showToast('이미 투표하셨어요. "내 표 바꾸기"로 바꿀 수 있어요.', 3500); }
@@ -4400,19 +4427,15 @@
           showToast(`👥 ${fresh.length}명 추가됨`, 2000);
           await tmLoad();
         }
-        else if (act === 'resetPin') {
-          const m = TM.members.find(x => x.id === d.id);
-          if (!confirm(`${m ? m.name : ''}님의 PIN을 초기화할까요? 다음에 본인 확인할 때 새로 정하게 됩니다.`)) return;
-          await tmWait(tmCol('member_pins').doc(d.id).delete());
-          if (TM.me && TM.me.id === d.id) { TM.me = null; try { localStorage.removeItem(TM_ME_KEY); } catch (e) {} }
-          showToast('PIN 초기화됨', 2000); teamRender();
-        }
         else if (act === 'delMember') {
           const m = TM.members.find(x => x.id === d.id);
           if (!confirm(`${m ? m.name : ''}님을 명단에서 삭제할까요? (기존 투표·출석 기록은 남지만 이름이 목록에서 빠집니다)`)) return;
-          await tmWait(tmCol('members').doc(d.id).delete());
-          try { await tmWait(tmCol('member_pins').doc(d.id).delete()); } catch (e) {}
-          await tmLoad();
+          const b = firestoreDb.batch();
+          b.delete(firestoreDb.collection('members').doc(d.id));
+          const uid = TM.claimed[d.id];
+          if (uid) { b.delete(firestoreDb.collection('claimed').doc(d.id)); b.delete(firestoreDb.collection('claims').doc(uid)); b.delete(firestoreDb.collection('team_pass').doc(uid)); }
+          await tmWait(b.commit());
+          await tmLoad(); TM.tab = 'members'; teamRender();
         }
       } catch (e) { showToast(tmErr(e), 6000); TM.loading = false; teamRender(); }
     }
@@ -4424,6 +4447,7 @@
       const b = e.target.closest('[data-act]');
       if (b) tmAct(b.dataset.act, b.dataset);
     });
+    tmEl('teamBody').addEventListener('keydown', e => { if (e.target && e.target.id === 'tmCode' && e.key === 'Enter') tmAct('joinCode', {}); });
     tmEl('teamBackBtn').onclick = () => { if (TM.view === 'eventForm' && TM.cur) { tmOpenEvent(TM.cur); } else tmBack(); };
     tmEl('teamCloseBtn').onclick = () => { resetViewportZoom(); tmEl('teamModal').classList.remove('open'); };
     function openTeam() {
