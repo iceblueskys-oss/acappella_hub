@@ -212,6 +212,20 @@
     .fav-btn.on { color:#f2d675; }
     .ab-btn { border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.06); color:var(--text-secondary); border-radius:6px; font-size:10.5px; padding:2px 6px; min-height:24px; white-space:nowrap; }
     .ab-btn.on { background:rgba(212,175,55,0.2); border-color:rgba(212,175,55,0.7); color:#f2d675; font-weight:700; }
+    .tm-in { width:100%; box-sizing:border-box; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px; margin:3px 0 8px; font-family:inherit; }
+    .tm-tabs { display:flex; gap:6px; margin:6px 0 8px; }
+    .tm-tabs button { flex:1; padding:7px 4px; font-size:12.5px; }
+    .tm-tabs button.on { background:var(--text-gold); color:#000; border-color:var(--text-gold); }
+    .tm-card { display:block; width:100%; text-align:left; padding:10px 12px; margin:6px 0; border-radius:10px; background:#181a22; border:1px solid rgba(255,255,255,0.06); color:#fff; }
+    .tm-card small { display:block; color:var(--text-secondary); font-size:11.5px; margin-top:3px; }
+    .tm-badge { display:inline-block; font-size:10.5px; padding:1px 6px; border-radius:8px; margin-left:6px; background:rgba(212,175,55,0.18); color:var(--text-gold); }
+    .tm-badge.off { background:rgba(255,255,255,0.08); color:var(--text-secondary); }
+    .tm-h { font-size:12px; color:var(--text-secondary); margin:12px 0 4px; }
+    .tm-bar { height:8px; border-radius:4px; background:rgba(255,255,255,0.08); overflow:hidden; margin-top:4px; }
+    .tm-bar i { display:block; height:100%; background:var(--text-gold); }
+    .tm-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .tm-row button { padding:5px 10px; font-size:12px; }
+    .tm-row button.on { background:var(--text-gold); color:#000; border-color:var(--text-gold); }
     .am-row { padding:8px 0; border-top:1px solid rgba(255,255,255,0.07); }
     .am-row .am-top { display:flex; align-items:center; gap:6px; }
     .am-row .am-name { font-size:11.5px; color:var(--text-secondary); word-break:break-all; margin-top:3px; line-height:1.4; }
@@ -915,6 +929,7 @@
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
           <span>새 악보</span>
         </button>
+        <button id="libTeamBtn" title="일정·투표" type="button">📅</button>
         <button id="libRefreshBtn" title="새로고침">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
         </button>
@@ -1086,6 +1101,32 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="teamModal">
+    <div class="modal" style="max-height:88vh; display:flex; flex-direction:column;">
+      <h3>📅 일정 · 🗳️ 투표</h3>
+      <div id="teamMe" style="font-size:12.5px; margin:-4px 0 2px;"></div>
+      <div id="teamBody" style="overflow:auto; flex:1; min-height:0; -webkit-overflow-scrolling:touch;"></div>
+      <div style="display:flex; justify-content:space-between; margin-top:8px;">
+        <button id="teamBackBtn" type="button" style="visibility:hidden;">← 목록</button>
+        <button id="teamCloseBtn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="teamIdModal">
+    <div class="modal">
+      <h3>👤 본인 확인</h3>
+      <div style="font-size:12px; color:var(--text-secondary); line-height:1.5;">이름을 고르고 PIN(숫자 4~6자리)을 입력하세요.<br>처음이면 입력한 번호가 내 PIN으로 정해지고, 이후엔 같은 번호를 입력합니다. 잊었다면 관리자에게 초기화를 요청하세요.</div>
+      <select id="teamIdSel" class="tm-in" style="margin-top:10px;"></select>
+      <input id="teamIdPin" class="tm-in" type="password" inputmode="numeric" maxlength="6" placeholder="PIN (숫자 4~6자리)" autocomplete="off" />
+      <div id="teamIdMsg" style="font-size:12px; min-height:16px; color:#ff9b9b;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button id="teamIdCancel" type="button">취소</button>
+        <button id="teamIdOk" class="btn-gold" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="audioMapModal">
     <div class="modal">
       <h3>🔗 파트별 음원 연결</h3>
@@ -1177,6 +1218,10 @@
 
         <button class="menu-action-btn" id="menuAuditBtn">
           <span>🔍 전체 곡 음원 점검</span>
+        </button>
+
+        <button class="menu-action-btn" id="menuTeamBtn">
+          <span>📅 일정 · 🗳️ 투표 · 출석</span>
         </button>
 
         <button class="menu-action-btn" id="menuAdminBtn">
@@ -1475,6 +1520,8 @@
     function updateAdminUI() {
       const lb = document.getElementById('menuAdminLabel');
       if (lb) lb.textContent = adminUser ? '🔓 관리자 모드 켜짐 (누르면 잠금)' : '🔑 관리자 모드 켜기 (클라우드 저장용)';
+      const tm = document.getElementById('teamModal');
+      if (tm && tm.classList.contains('open') && typeof teamRender === 'function') teamRender();
     }
     function initAdminAuth() {
       try {
@@ -4041,6 +4088,346 @@
     }
     document.getElementById('adminOkBtn').onclick = submitAdminPassword;
     document.getElementById('adminPwInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAdminPassword(); });
+
+
+    // ===== 📅 일정 · 🗳️ 투표 · 출석 =====
+    // 컬렉션: members(단원 명단, 관리자만 쓰기) / member_pins(본인이 처음 한 번만 생성) /
+    //        polls/{id}/votes/{memberId} (문서 ID = 단원 ID → 1인 1표) / events/{id}/attendance/{memberId}
+    const TM = { members: [], polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, loading: false, err: '', fails: 0, lockUntil: 0 };
+    const TM_ME_KEY = 'acappella_team_me';
+    const TM_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+    const tmEl = id => document.getElementById(id);
+    const tmSha = async str => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const tmPin = (id, pin) => tmSha('acappella|' + id + '|' + pin);
+    const tmWait = (pr, ms = 10000) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
+    const tmCol = n => firestoreDb.collection(n);
+    function tmErr(e) {
+      const c = (e && e.code) || '';
+      if (c === 'permission-denied') return '권한이 없어요. (관리자 모드가 꺼져 있거나, 이미 처리된 항목이거나, Firebase 규칙이 아직 게시되지 않았어요)';
+      return '실패: ' + (c || (e && e.message) || '알 수 없는 오류');
+    }
+    function tmToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function tmDateLabel(ev) {
+      if (!ev.date) return '날짜 미정';
+      const d = new Date(ev.date + 'T00:00:00');
+      return `${d.getMonth() + 1}/${d.getDate()}(${TM_DAYS[d.getDay()]})` + (ev.time ? ' ' + ev.time : '');
+    }
+    async function tmLoad() {
+      TM.err = '';
+      if (!firestoreDb) { TM.err = '클라우드에 연결되지 않았어요. 인터넷 연결 후 앱을 새로고침해주세요.'; teamRender(); return; }
+      TM.loading = true; teamRender();
+      try {
+        const [m, p, e] = await tmWait(Promise.all([tmCol('members').get(), tmCol('polls').get(), tmCol('events').get()]));
+        const map = d => ({ id: d.id, ...d.data() });
+        TM.members = m.docs.map(map).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+        TM.polls = p.docs.map(map).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        TM.events = e.docs.map(map);
+      } catch (err) { TM.err = tmErr(err); }
+      TM.loading = false;
+      tmRestoreMe();
+      teamRender();
+    }
+    function tmRestoreMe() {
+      TM.me = null;
+      try {
+        const o = JSON.parse(localStorage.getItem(TM_ME_KEY) || 'null');
+        const m = o && TM.members.find(x => x.id === o.id);
+        if (m) TM.me = { id: m.id, name: m.name };
+      } catch (e) {}
+    }
+    // 본인 확인: 이름 + PIN. PIN 해시는 member_pins/{id}에 처음 한 번만 만들어지고, 이후엔 일치 여부만 확인합니다.
+    let tmIdResolve = null;
+    function tmAskIdentity() {
+      return new Promise(res => {
+        if (!TM.members.length) { showToast('아직 등록된 단원이 없어요. 관리자가 단원 명단을 먼저 등록해야 해요.', 5000); res(null); return; }
+        tmIdResolve = res;
+        tmEl('teamIdSel').innerHTML = '<option value="">이름 선택…</option>' + TM.members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join('');
+        tmEl('teamIdPin').value = ''; tmEl('teamIdMsg').textContent = '';
+        tmEl('teamIdModal').classList.add('open');
+      });
+    }
+    const tmEnsureMe = async () => TM.me || tmAskIdentity();
+    function tmCloseId(v) {
+      resetViewportZoom();
+      tmEl('teamIdModal').classList.remove('open');
+      if (tmIdResolve) { const r = tmIdResolve; tmIdResolve = null; r(v); }
+    }
+    tmEl('teamIdCancel').onclick = () => tmCloseId(null);
+    tmEl('teamIdOk').onclick = async () => {
+      const msg = tmEl('teamIdMsg'), id = tmEl('teamIdSel').value, pin = tmEl('teamIdPin').value.trim();
+      msg.style.color = '#ff9b9b';
+      if (Date.now() < TM.lockUntil) { msg.textContent = '틀린 횟수가 많아요. 잠시 후 다시 시도해주세요.'; return; }
+      if (!id) { msg.textContent = '이름을 선택해주세요.'; return; }
+      if (!/^\d{4,6}$/.test(pin)) { msg.textContent = 'PIN은 숫자 4~6자리예요.'; return; }
+      const mem = TM.members.find(m => m.id === id);
+      tmEl('teamIdOk').disabled = true; msg.style.color = 'var(--text-secondary)'; msg.textContent = '확인 중…';
+      try {
+        const h = await tmPin(id, pin);
+        const snap = await tmWait(tmCol('member_pins').doc(id).get());
+        if (snap.exists) {
+          if (snap.data().h !== h) {
+            TM.fails++;
+            if (TM.fails >= 5) { TM.fails = 0; TM.lockUntil = Date.now() + 30000; }
+            msg.style.color = '#ff9b9b'; msg.textContent = 'PIN이 달라요.';
+            tmEl('teamIdOk').disabled = false; return;
+          }
+        } else {
+          if (!confirm(`${mem.name}님의 PIN을 이 번호로 처음 정할까요?\n이후 바꾸려면 관리자에게 초기화를 요청해야 해요.`)) { msg.textContent = ''; tmEl('teamIdOk').disabled = false; return; }
+          await tmWait(tmCol('member_pins').doc(id).set({ h, at: Date.now() }));
+        }
+        TM.fails = 0;
+        TM.me = { id, name: mem.name };
+        try { localStorage.setItem(TM_ME_KEY, JSON.stringify({ id })); } catch (e) {}
+        tmEl('teamIdOk').disabled = false;
+        tmCloseId(TM.me);
+        teamRender();
+      } catch (err) {
+        msg.style.color = '#ff9b9b'; msg.textContent = tmErr(err);
+        tmEl('teamIdOk').disabled = false;
+      }
+    };
+
+    function tmNames(ids) { return ids.map(id => (TM.members.find(m => m.id === id) || {}).name).filter(Boolean); }
+    function teamRender() {
+      const body = tmEl('teamBody'), back = tmEl('teamBackBtn');
+      tmEl('teamMe').innerHTML = (TM.me
+        ? `👤 <b>${escapeHtml(TM.me.name)}</b> <button type="button" data-act="logout" style="padding:2px 8px; font-size:11px;">다른 사람</button>`
+        : `<button type="button" data-act="login" style="padding:4px 10px; font-size:12px;">👤 본인 확인</button>`) + (adminUser ? ' <span class="tm-badge">🔓 관리자</span>' : '');
+      back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
+      if (TM.loading) { body.innerHTML = '<div class="tm-h">불러오는 중…</div>'; return; }
+      if (TM.err) { body.innerHTML = `<div style="color:#ff9b9b; font-size:12.5px; line-height:1.5; padding:8px 0;">${escapeHtml(TM.err)}</div><button type="button" data-act="reload">다시 시도</button>`; return; }
+      const v = TM.view;
+      body.innerHTML = v === 'list' ? tmListHtml() : v === 'event' ? tmEventHtml() : v === 'poll' ? tmPollHtml()
+        : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
+    }
+    function tmListHtml() {
+      const tabs = `<div class="tm-tabs">
+        <button type="button" data-act="tab" data-t="events" class="${TM.tab === 'events' ? 'on' : ''}">📅 일정·출석</button>
+        <button type="button" data-act="tab" data-t="polls" class="${TM.tab === 'polls' ? 'on' : ''}">🗳️ 투표</button>
+        ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">👥 단원</button>` : ''}</div>`;
+      if (TM.tab === 'events') {
+        const today = tmToday();
+        const key = e => (e.date || '9999') + (e.time || '');
+        const up = TM.events.filter(e => (e.date || '9999') >= today).sort((a, b) => key(a).localeCompare(key(b)));
+        const past = TM.events.filter(e => (e.date || '9999') < today).sort((a, b) => key(b).localeCompare(key(a)));
+        const card = e => `<button type="button" class="tm-card" data-act="event" data-id="${escapeHtml(e.id)}"><b>${escapeHtml(e.title || '(제목 없음)')}</b><small>${escapeHtml(tmDateLabel(e))}${e.place ? ' · ' + escapeHtml(e.place) : ''}</small></button>`;
+        return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newEvent">＋ 새 일정</button>' : '')
+          + '<div class="tm-h">다가오는 일정</div>' + (up.map(card).join('') || '<div class="tm-h">예정된 일정이 없어요.</div>')
+          + (past.length ? '<div class="tm-h">지난 일정</div>' + past.slice(0, 20).map(card).join('') : '');
+      }
+      if (TM.tab === 'polls') {
+        const card = p => `<button type="button" class="tm-card" data-act="poll" data-id="${escapeHtml(p.id)}"><b>${escapeHtml(p.title || '(제목 없음)')}</b><span class="tm-badge ${p.closed ? 'off' : ''}">${p.closed ? '마감' : '진행 중'}</span><small>${(p.options || []).length}개 항목${p.multi ? ' · 복수 선택' : ''}${p.anon ? ' · 익명' : ''}</small></button>`;
+        return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newPoll">＋ 새 투표</button>' : '')
+          + (TM.polls.map(card).join('') || '<div class="tm-h">투표가 없어요.</div>');
+      }
+      // 단원 관리 (관리자)
+      return tabs + `<div class="tm-h">단원 추가 (한 줄에 한 명)</div>
+        <textarea id="tmNewMembers" class="tm-in" rows="3" placeholder="홍길동&#10;김소프"></textarea>
+        <button type="button" class="btn-gold" data-act="addMembers">추가</button>
+        <div class="tm-h">단원 ${TM.members.length}명</div>` +
+        TM.members.map(m => `<div class="tm-row" style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="flex:1;">${escapeHtml(m.name)}</span>
+          <button type="button" data-act="resetPin" data-id="${escapeHtml(m.id)}">PIN 초기화</button>
+          <button type="button" data-act="delMember" data-id="${escapeHtml(m.id)}">삭제</button></div>`).join('');
+    }
+    const tmBack = () => { TM.view = 'list'; TM.cur = null; teamRender(); };
+    // ---- 일정 / 출석 ----
+    const TM_ST = { yes: '✅ 참석', late: '⏰ 지각', no: '❌ 불참' };
+    async function tmOpenEvent(id) {
+      TM.cur = id; TM.view = 'event'; TM.att = []; TM.loading = true; teamRender();
+      try { TM.att = (await tmWait(tmCol('events').doc(id).collection('attendance').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
+      catch (e) { TM.err = tmErr(e); }
+      TM.loading = false; teamRender();
+    }
+    function tmEventHtml() {
+      const ev = TM.events.find(e => e.id === TM.cur);
+      if (!ev) return '<div class="tm-h">일정을 찾을 수 없어요.</div>';
+      const mine = TM.me && TM.att.find(a => a.id === TM.me.id);
+      const by = st => TM.att.filter(a => a.status === st).map(a => a.id);
+      const answered = new Set(TM.att.map(a => a.id));
+      const none = TM.members.filter(m => !answered.has(m.id)).map(m => m.id);
+      const list = (st) => `<div class="tm-h">${TM_ST[st]} ${by(st).length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(by(st)).join(', ')) || '-'}</div>`;
+      let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(ev.title || '')}</div>
+        <div style="font-size:12.5px; color:var(--text-secondary); margin:4px 0;">${escapeHtml(tmDateLabel(ev))}${ev.place ? ' · ' + escapeHtml(ev.place) : ''}</div>
+        ${ev.memo ? `<div style="font-size:13px; line-height:1.5; white-space:pre-wrap; margin:6px 0;">${escapeHtml(ev.memo)}</div>` : ''}
+        <div class="tm-h">내 출석 체크${mine ? ' · 현재: ' + TM_ST[mine.status] : ''}</div>
+        <div class="tm-row">${Object.keys(TM_ST).map(st => `<button type="button" data-act="att" data-st="${st}" class="${mine && mine.status === st ? 'on' : ''}">${TM_ST[st]}</button>`).join('')}</div>
+        ${list('yes')}${list('late')}${list('no')}
+        <div class="tm-h">미응답 ${none.length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(none).join(', ')) || '-'}</div>`;
+      if (adminUser) {
+        h += '<div class="tm-h">관리자: 단원별 출석 수정</div>' + TM.members.map(m => {
+          const a = TM.att.find(x => x.id === m.id);
+          return `<div class="tm-row" style="padding:4px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="min-width:64px;">${escapeHtml(m.name)}</span>
+            ${Object.keys(TM_ST).map(st => `<button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="${st}" class="${a && a.status === st ? 'on' : ''}">${TM_ST[st].slice(0, 1)}</button>`).join('')}
+            <button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="">비움</button></div>`;
+        }).join('') + `<div class="tm-row" style="margin-top:12px;"><button type="button" data-act="editEvent">일정 수정</button><button type="button" data-act="delEvent">일정 삭제</button></div>`;
+      }
+      return h;
+    }
+    async function tmSetAtt(memberId, name, st, by) {
+      const ref = tmCol('events').doc(TM.cur).collection('attendance').doc(memberId);
+      try {
+        if (!st) await tmWait(ref.delete());
+        else await tmWait(ref.set({ status: st, name, at: Date.now(), by }));
+        showToast('✅ 출석 저장됨', 1800);
+      } catch (e) { showToast(tmErr(e), 6000); }
+      await tmOpenEvent(TM.cur);
+    }
+    function tmEventFormHtml() {
+      const ev = TM.cur ? TM.events.find(e => e.id === TM.cur) || {} : {};
+      return `<div class="tm-h">제목</div><input id="tmEvTitle" class="tm-in" value="${escapeHtml(ev.title || '')}" placeholder="예) 정기 연습" />
+        <div class="tm-h">날짜 / 시간</div><div class="tm-row"><input id="tmEvDate" class="tm-in" type="date" style="flex:1;" value="${escapeHtml(ev.date || '')}" /><input id="tmEvTime" class="tm-in" type="time" style="flex:1;" value="${escapeHtml(ev.time || '')}" /></div>
+        <div class="tm-h">장소</div><input id="tmEvPlace" class="tm-in" value="${escapeHtml(ev.place || '')}" />
+        <div class="tm-h">메모</div><textarea id="tmEvMemo" class="tm-in" rows="3">${escapeHtml(ev.memo || '')}</textarea>
+        <button type="button" class="btn-gold" data-act="saveEvent">저장</button>`;
+    }
+    // ---- 투표 ----
+    async function tmOpenPoll(id) {
+      TM.cur = id; TM.view = 'poll'; TM.votes = []; TM.loading = true; teamRender();
+      try { TM.votes = (await tmWait(tmCol('polls').doc(id).collection('votes').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
+      catch (e) { TM.err = tmErr(e); }
+      TM.loading = false; teamRender();
+    }
+    function tmPollHtml() {
+      const po = TM.polls.find(p => p.id === TM.cur);
+      if (!po) return '<div class="tm-h">투표를 찾을 수 없어요.</div>';
+      const opts = po.options || [];
+      const myVote = TM.me && TM.votes.find(v => v.id === TM.me.id);
+      const showRes = !!myVote || po.closed || adminUser;
+      let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
+        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (제출 후 변경 불가)</div>`;
+      if (!myVote && !po.closed) {
+        h += opts.map((o, i) => `<label class="tm-card" style="display:flex; gap:8px; align-items:center;"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" style="width:18px; height:18px;" /> <span>${escapeHtml(o)}</span></label>`).join('')
+          + '<button type="button" class="btn-gold" data-act="vote">🗳️ 투표하기</button>';
+      } else if (myVote) {
+        h += `<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">✔ 투표 완료 — 내 선택: ${escapeHtml((myVote.choices || []).map(i => opts[i]).join(', '))}</div>`;
+      }
+      if (showRes) {
+        const total = TM.votes.length;
+        h += `<div class="tm-h">결과 · ${total}/${TM.members.length || '?'}명 참여</div>` + opts.map((o, i) => {
+          const vs = TM.votes.filter(v => (v.choices || []).includes(i));
+          const pct = total ? Math.round(vs.length / total * 100) : 0;
+          const who = (!po.anon || adminUser) && vs.length ? `<small>${escapeHtml(vs.map(v => v.name).join(', '))}</small>` : '';
+          return `<div style="margin:8px 0;"><div style="display:flex; justify-content:space-between; font-size:13px;"><span>${escapeHtml(o)}</span><b>${vs.length}표 (${pct}%)</b></div><div class="tm-bar"><i style="width:${pct}%"></i></div>${who}</div>`;
+        }).join('');
+        if (adminUser) {
+          const voted = new Set(TM.votes.map(v => v.id));
+          h += `<div class="tm-h">미투표 ${TM.members.filter(m => !voted.has(m.id)).length}명: ${escapeHtml(TM.members.filter(m => !voted.has(m.id)).map(m => m.name).join(', ')) || '-'}</div>`;
+        }
+      } else if (po.closed) {
+        h += '<div class="tm-h">마감된 투표예요.</div>';
+      } else {
+        h += '<div class="tm-h" style="margin-top:10px;">결과는 투표한 뒤에 볼 수 있어요.</div>';
+      }
+      if (adminUser) h += `<div class="tm-row" style="margin-top:12px;"><button type="button" data-act="togglePoll">${po.closed ? '투표 다시 열기' : '투표 마감'}</button><button type="button" data-act="delPoll">투표 삭제</button></div>`;
+      return h;
+    }
+    function tmPollFormHtml() {
+      return `<div class="tm-h">질문</div><input id="tmPoTitle" class="tm-in" placeholder="예) 송년 모임 날짜" />
+        <div class="tm-h">선택지 (한 줄에 하나, 2~10개)</div><textarea id="tmPoOpts" class="tm-in" rows="4" placeholder="12/21 토&#10;12/22 일"></textarea>
+        <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0;"><input type="checkbox" id="tmPoMulti" /> 복수 선택 허용</label>
+        <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0 10px;"><input type="checkbox" id="tmPoAnon" /> 익명 (결과에 이름 숨김)</label>
+        <button type="button" class="btn-gold" data-act="savePoll">투표 만들기</button>`;
+    }
+    const tmVal = id => (tmEl(id) ? tmEl(id).value.trim() : '');
+    async function tmAct(act, d) {
+      try {
+        if (act === 'login') { await tmAskIdentity(); teamRender(); }
+        else if (act === 'logout') { TM.me = null; try { localStorage.removeItem(TM_ME_KEY); } catch (e) {} teamRender(); }
+        else if (act === 'reload') await tmLoad();
+        else if (act === 'tab') { TM.tab = d.t; teamRender(); }
+        else if (act === 'event') await tmOpenEvent(d.id);
+        else if (act === 'poll') await tmOpenPoll(d.id);
+        else if (act === 'newEvent') { TM.cur = null; TM.view = 'eventForm'; teamRender(); }
+        else if (act === 'editEvent') { TM.view = 'eventForm'; teamRender(); }
+        else if (act === 'newPoll') { TM.cur = null; TM.view = 'pollForm'; teamRender(); }
+        else if (act === 'saveEvent') {
+          const data = { title: tmVal('tmEvTitle'), date: tmVal('tmEvDate'), time: tmVal('tmEvTime'), place: tmVal('tmEvPlace'), memo: tmVal('tmEvMemo') };
+          if (!data.title || !data.date) { showToast('제목과 날짜는 꼭 입력해주세요.', 2500); return; }
+          if (TM.cur) await tmWait(tmCol('events').doc(TM.cur).set(data, { merge: true }));
+          else await tmWait(tmCol('events').add({ ...data, createdAt: Date.now() }));
+          showToast('📅 일정 저장됨', 1800);
+          const keep = TM.cur; await tmLoad(); if (keep) await tmOpenEvent(keep); else tmBack();
+        }
+        else if (act === 'delEvent') {
+          if (!confirm('이 일정과 출석 기록을 삭제할까요? (되돌릴 수 없어요)')) return;
+          await tmDeleteSub(tmCol('events').doc(TM.cur), 'attendance');
+          await tmWait(tmCol('events').doc(TM.cur).delete());
+          await tmLoad(); tmBack();
+        }
+        else if (act === 'att') { const me = await tmEnsureMe(); if (me) await tmSetAtt(me.id, me.name, d.st, 'self'); teamRender(); }
+        else if (act === 'admAtt') { const m = TM.members.find(x => x.id === d.m); await tmSetAtt(d.m, m ? m.name : '', d.st, 'admin'); }
+        else if (act === 'savePoll') {
+          const title = tmVal('tmPoTitle');
+          const options = tmVal('tmPoOpts').split('\n').map(x => x.trim()).filter(Boolean);
+          if (!title || options.length < 2 || options.length > 10) { showToast('질문과 선택지 2~10개를 입력해주세요.', 3000); return; }
+          await tmWait(tmCol('polls').add({ title, options, multi: tmEl('tmPoMulti').checked, anon: tmEl('tmPoAnon').checked, closed: false, createdAt: Date.now() }));
+          showToast('🗳️ 투표가 만들어졌어요', 2000);
+          await tmLoad(); TM.tab = 'polls'; tmBack();
+        }
+        else if (act === 'vote') {
+          const choices = [...document.querySelectorAll('input[name=tmChoice]:checked')].map(x => +x.value);
+          if (!choices.length) { showToast('선택지를 골라주세요.', 2000); return; }
+          const me = await tmEnsureMe(); if (!me) return;
+          const ref = tmCol('polls').doc(TM.cur).collection('votes').doc(me.id);
+          const ex = await tmWait(ref.get());
+          if (ex.exists) { showToast('이미 투표하셨어요. 투표는 한 번만 할 수 있어요.', 3500); }
+          else { await tmWait(ref.set({ choices, name: me.name, at: Date.now() })); showToast('🗳️ 투표 완료!', 2000); }
+          await tmOpenPoll(TM.cur);
+        }
+        else if (act === 'togglePoll') {
+          const po = TM.polls.find(p => p.id === TM.cur);
+          await tmWait(tmCol('polls').doc(TM.cur).set({ closed: !po.closed }, { merge: true }));
+          const keep = TM.cur; await tmLoad(); await tmOpenPoll(keep);
+        }
+        else if (act === 'delPoll') {
+          if (!confirm('이 투표와 모든 표를 삭제할까요? (되돌릴 수 없어요)')) return;
+          await tmDeleteSub(tmCol('polls').doc(TM.cur), 'votes');
+          await tmWait(tmCol('polls').doc(TM.cur).delete());
+          await tmLoad(); TM.tab = 'polls'; tmBack();
+        }
+        else if (act === 'addMembers') {
+          const names = tmVal('tmNewMembers').split('\n').map(x => x.trim()).filter(Boolean);
+          const have = new Set(TM.members.map(m => m.name));
+          const fresh = [...new Set(names)].filter(n => !have.has(n));
+          if (!fresh.length) { showToast('추가할 새 이름이 없어요. (이미 있는 이름은 건너뜁니다)', 3000); return; }
+          for (const n of fresh) await tmWait(tmCol('members').add({ name: n, createdAt: Date.now() }));
+          showToast(`👥 ${fresh.length}명 추가됨`, 2000);
+          await tmLoad();
+        }
+        else if (act === 'resetPin') {
+          const m = TM.members.find(x => x.id === d.id);
+          if (!confirm(`${m ? m.name : ''}님의 PIN을 초기화할까요? 다음에 본인 확인할 때 새로 정하게 됩니다.`)) return;
+          await tmWait(tmCol('member_pins').doc(d.id).delete());
+          if (TM.me && TM.me.id === d.id) { TM.me = null; try { localStorage.removeItem(TM_ME_KEY); } catch (e) {} }
+          showToast('PIN 초기화됨', 2000); teamRender();
+        }
+        else if (act === 'delMember') {
+          const m = TM.members.find(x => x.id === d.id);
+          if (!confirm(`${m ? m.name : ''}님을 명단에서 삭제할까요? (기존 투표·출석 기록은 남지만 이름이 목록에서 빠집니다)`)) return;
+          await tmWait(tmCol('members').doc(d.id).delete());
+          try { await tmWait(tmCol('member_pins').doc(d.id).delete()); } catch (e) {}
+          await tmLoad();
+        }
+      } catch (e) { showToast(tmErr(e), 6000); TM.loading = false; teamRender(); }
+    }
+    async function tmDeleteSub(docRef, sub) {
+      const snap = await tmWait(docRef.collection(sub).get());
+      for (const d of snap.docs) await tmWait(d.ref.delete());
+    }
+    tmEl('teamModal').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]');
+      if (b) tmAct(b.dataset.act, b.dataset);
+    });
+    tmEl('teamBackBtn').onclick = () => { if (TM.view === 'eventForm' && TM.cur) { tmOpenEvent(TM.cur); } else tmBack(); };
+    tmEl('teamCloseBtn').onclick = () => { resetViewportZoom(); tmEl('teamModal').classList.remove('open'); };
+    function openTeam() {
+      appMenuModal.classList.remove('open');
+      TM.view = 'list';
+      tmEl('teamModal').classList.add('open');
+      tmLoad();
+    }
+    tmEl('menuTeamBtn').onclick = openTeam;
+    tmEl('libTeamBtn').onclick = openTeam;
 
     const metroModal = document.getElementById('metroModal');
     document.getElementById('menuOpenMetroBtn').onclick = () => {
