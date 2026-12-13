@@ -1148,6 +1148,28 @@
     #teamBody .tm-row button.on { background: var(--navy); color: #F2F5FA; border-color: var(--navy); }
     #teamBody .tm-row button[data-act^="del"] { color: #C0392B; border-color: rgba(192,57,43,0.35); }
     #teamBackBtn { height: 40px; padding: 0 18px; border: 1.5px solid var(--border-subtle); border-radius: 20px; background: #fff; font-weight: 700; font-size: 13px; }
+
+    /* ===== 출석 수정 / 메뉴 / 기타 ===== */
+    .tm-adm { background: #fff; border: 1px solid var(--border-subtle); border-radius: 18px; padding: 4px 14px; }
+    .tm-ar { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+    .tm-ar + .tm-ar { border-top: 1px solid var(--border-subtle); }
+    .tm-ar .n { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tm-seg { display: flex; background: #EAEEF5; border-radius: 12px; padding: 3px; gap: 2px; }
+    .tm-seg button { height: 32px; min-width: 46px; padding: 0 10px; border: none; border-radius: 10px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 700; }
+    .tm-seg button.s-yes.on { background: var(--navy); color: #F2F5FA; }
+    .tm-seg button.s-late.on { background: var(--text-gold); color: var(--navy); }
+    .tm-seg button.s-no.on { background: #8A90A3; color: #fff; }
+    .tm-ar .clr { width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent; color: #A7ADBD; font-size: 13px; padding: 0; flex-shrink: 0; }
+    .menu-action-list { gap: 8px; }
+    .menu-action-btn { display: flex; align-items: center; gap: 12px; text-align: left; background: #fff !important; border: 1px solid var(--border-subtle) !important; border-radius: 14px !important; padding: 14px 16px !important; color: var(--navy); font-size: 14.5px; font-weight: 600; }
+    .menu-action-btn svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--gold-ink); }
+    #deleteLocalBtn svg { color: #C0392B; }
+
+    body:has(.modal-backdrop.open:not(#teamModal)) #magTabBar { display: none; }
+    input[type="range"] { accent-color: var(--navy); }
+    input[type="checkbox"], input[type="radio"] { accent-color: var(--navy); }
+    .modal .btn-gold { background: var(--navy); border-color: var(--navy); color: #F2F5FA; font-weight: 700; }
+    .modal button { border-radius: 10px; }
 </style>
 </head>
 <body>
@@ -1188,7 +1210,7 @@
   <!-- Safari로 직접 접속한 iOS 사용자에게 "홈 화면에 추가"를 한 번 안내합니다. -->
   <div id="iosAddHint" class="ios-add-hint">
     <span class="ios-add-hint-text">
-      📱 <b>홈 화면에 추가</b>하면 전체화면 앱처럼 더 편하게 쓸 수 있어요 — 하단 공유 버튼(<b>⬆️</b>) → <b>홈 화면에 추가</b>
+      <b>홈 화면에 추가</b>하면 전체화면 앱처럼 더 편하게 쓸 수 있어요 — 하단 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>
     </span>
     <button id="iosAddHintClose">닫기</button>
   </div>
@@ -1316,7 +1338,7 @@
 
       <div class="audio-side-tools">
         <button id="audioABBtn" class="ab-btn" title="구간 반복: 눌러서 시작점(A) → 끝점(B) → 해제">A–B</button>
-        <button id="audioMixBtn" class="ab-btn" title="파트별 볼륨을 조절하며 함께 듣기">🎚 믹서</button>
+        <button id="audioMixBtn" class="ab-btn" title="파트별 볼륨을 조절하며 함께 듣기">믹서</button>
         <button id="audioRateBtn">1.0x</button>
       </div>
       
@@ -1327,14 +1349,14 @@
 
   <div class="modal-backdrop" id="mixerModal">
     <div class="modal">
-      <h3>🎚 파트 믹서</h3>
-      <p style="font-size:11.5px; color:var(--text-secondary); margin:-6px 0 6px; line-height:1.5;">파트 음원을 동시에 재생합니다. 슬라이더로 볼륨을, 🎧로 그 파트만 들을 수 있어요.</p>
+      <h3>파트 믹서</h3>
+      <p style="font-size:11.5px; color:var(--text-secondary); margin:-6px 0 6px; line-height:1.5;">파트 음원을 동시에 재생합니다. 슬라이더로 볼륨을, 솔로 버튼으로 그 파트만 들을 수 있어요.</p>
       <div id="mixerStatus" style="font-size:12px; color:var(--text-secondary); min-height:16px;"></div>
       <div id="mixerRows"></div>
-      <div style="margin-top:6px;"><button id="mixerLinkBtn" type="button" style="font-size:12px;">🔗 파트별 연결 파일 확인·변경</button></div>
+      <div style="margin-top:6px;"><button id="mixerLinkBtn" type="button" style="font-size:12px;">파트별 연결 파일 확인·변경</button></div>
       <div style="display:flex; align-items:center; gap:8px; margin-top:10px;">
-        <button id="mixerPlayBtn" class="btn-gold" type="button" style="min-width:64px;">▶ 재생</button>
-        <button id="mixerRestartBtn" type="button">⏮</button>
+        <button id="mixerPlayBtn" class="btn-gold" type="button" style="min-width:64px;">재생</button>
+        <button id="mixerRestartBtn" type="button">처음으로</button>
         <span id="mixerTime" style="font-size:12px; color:var(--text-secondary);">0:00 / 0:00</span>
         <button id="mixerCloseBtn" type="button" style="margin-left:auto;">닫기</button>
       </div>
@@ -1355,7 +1377,7 @@
 
   <div class="modal-backdrop" id="audioMapModal">
     <div class="modal">
-      <h3>🔗 파트별 음원 연결</h3>
+      <h3>파트별 음원 연결</h3>
       <div id="amSongTitle" style="font-size:12px; color:var(--text-secondary); margin:-6px 0 6px;"></div>
       <div id="amMain">
         <div id="amRows"></div>
@@ -1379,11 +1401,11 @@
 
   <div class="modal-backdrop" id="storageModal">
     <div class="modal">
-      <h3>💾 저장공간 / 캐시</h3>
+      <h3>저장공간 / 캐시</h3>
       <div id="storageInfo" style="font-size:13px; line-height:1.7; color:var(--text-secondary);">계산 중…</div>
       <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
-        <button id="clearAudioCacheBtn" type="button">🎵 음원 캐시 지우기</button>
-        <button id="clearScoreCacheBtn" type="button">📄 악보 캐시 지우기</button>
+        <button id="clearAudioCacheBtn" type="button">음원 캐시 지우기</button>
+        <button id="clearScoreCacheBtn" type="button">악보 캐시 지우기</button>
       </div>
       <p style="font-size:11px; color:var(--text-secondary); margin:8px 0 0; line-height:1.5;">캐시는 지워도 곡·설정·그림 메모는 유지되고, 다음에 열 때 다시 내려받습니다.</p>
       <div style="display:flex; justify-content:flex-end; margin-top:10px;"><button id="storageCloseBtn" type="button">닫기</button></div>
@@ -1392,7 +1414,7 @@
 
   <div class="modal-backdrop" id="auditModal">
     <div class="modal">
-      <h3>🔍 전체 곡 음원 점검</h3>
+      <h3>전체 곡 음원 점검</h3>
       <div id="auditResult" style="font-size:12.5px; line-height:1.6; max-height:55vh; overflow:auto; color:var(--text-secondary);">점검 중…</div>
       <div style="display:flex; justify-content:flex-end; margin-top:10px;"><button id="auditCloseBtn" type="button">닫기</button></div>
     </div>
@@ -1400,7 +1422,7 @@
 
   <div class="modal-backdrop" id="adminModal">
     <div class="modal">
-      <h3>🔑 관리자 비밀번호</h3>
+      <h3>관리자 비밀번호</h3>
       <p style="font-size: 11.5px; color: var(--text-secondary); margin-top: -6px; line-height:1.5;">
         관리자 모드를 켜면 곡 설정·링크·추가한 곡이 클라우드(모든 기기)에 저장됩니다. 꺼져 있어도 이 기기에서는 평소처럼 쓸 수 있어요.
       </p>
@@ -1439,19 +1461,19 @@
         </button>
 
         <button class="menu-action-btn" id="menuStorageBtn">
-          <span>💾 저장공간 / 캐시 관리</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span>저장공간 / 캐시 관리</span>
         </button>
 
         <button class="menu-action-btn" id="menuAuditBtn">
-          <span>🔍 전체 곡 음원 점검</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>전체 곡 음원 점검</span>
         </button>
 
         <button class="menu-action-btn" id="menuTeamBtn">
-          <span>📅 일정 · 🗳️ 투표 · 출석</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>일정 · 투표 · 출석</span>
         </button>
 
         <button class="menu-action-btn" id="menuAdminBtn">
-          <span id="menuAdminLabel">🔑 관리자 모드 켜기 (클라우드 저장용)</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="menuAdminLabel">관리자 모드 켜기 (클라우드 저장용)</span>
         </button>
 
         <button class="menu-action-btn" id="menuToggleInvertBtn">
@@ -1479,7 +1501,7 @@
     <div class="modal">
       <h3 id="currentSongModalTitle">악보 설정</h3>
       <p style="font-size: 11px; color: var(--text-secondary); margin-top: -6px;">
-        ☁️ 저장하면 이 기기와 <b style="color:var(--text-primary);">클라우드(모든 기기)</b>에 함께 저장돼요. 인터넷이 안 될 때는 이 기기에만 저장되고, 저장 후 결과를 알려드립니다.
+        저장하면 이 기기와 <b style="color:var(--text-primary);">클라우드(모든 기기)</b>에 함께 저장돼요. 인터넷이 안 될 때는 이 기기에만 저장되고, 저장 후 결과를 알려드립니다.
       </p>
 
       <div class="form-group">
@@ -1534,7 +1556,7 @@
       </div>
 
       <div class="form-group">
-        <button id="checkAudioBtn" type="button">🔍 음원 점검 (입력한 링크가 재생되는지 확인)</button>
+        <button id="checkAudioBtn" type="button">음원 점검 (입력한 링크가 재생되는지 확인)</button>
         <div id="audioCheckResult" style="font-size:12px;line-height:1.6;margin-top:6px;"></div>
       </div>
 
@@ -1549,7 +1571,7 @@
     <div class="modal">
       <h3>새로운 악보 등록</h3>
       <p style="font-size: 11px; color: var(--text-secondary); margin-top: -6px;">
-        ⚠️ 등록한 악보는 <b style="color:var(--text-primary);">지금 이 브라우저(기기)에만</b> 저장돼요. 다른 기기·다른 사람에게는 보이지 않습니다.
+        등록한 악보는 <b style="color:var(--text-primary);">지금 이 브라우저(기기)에만</b> 저장돼요. 다른 기기·다른 사람에게는 보이지 않습니다.
       </p>
       <div class="form-group">
         <label>곡 명</label>
@@ -1738,11 +1760,11 @@
     // 클라우드 저장 결과를 사용자에게 알려줍니다. (관리자 모드가 꺼져 있어 거절된 경우 안내 포함)
     let lastCloudErrCode = '';
     function cloudSaveToast(ok) {
-      if (ok) { showToast('☁️ 저장 완료 (이 기기 + 클라우드)', 2500); return; }
+      if (ok) { showToast('저장 완료 (이 기기 + 클라우드)', 2500); return; }
       if (lastCloudErrCode === 'permission-denied') {
-        showToast('🔒 이 기기에만 저장됐어요. 클라우드에도 저장하려면 메뉴 → 🔑 관리자 모드를 켜세요.', 7000);
+        showToast('이 기기에만 저장됐어요. 클라우드에도 저장하려면 메뉴 → 관리자 모드를 켜세요.', 7000);
       } else {
-        showToast('⚠️ 이 기기에만 저장됐어요. 인터넷 연결 후 다시 저장하면 클라우드에도 올라갑니다.', 6000);
+        showToast('이 기기에만 저장됐어요. 인터넷 연결 후 다시 저장하면 클라우드에도 올라갑니다.', 6000);
       }
     }
 
@@ -1753,7 +1775,7 @@
     let adminUser = null;
     function updateAdminUI() {
       const lb = document.getElementById('menuAdminLabel');
-      if (lb) lb.textContent = adminUser ? '🔓 관리자 모드 켜짐 (누르면 잠금)' : '🔑 관리자 모드 켜기 (클라우드 저장용)';
+      if (lb) lb.textContent = adminUser ? '관리자 모드 켜짐 (누르면 잠금)' : '관리자 모드 켜기 (클라우드 저장용)';
       const tm = document.getElementById('teamModal');
       if (tm && tm.classList.contains('open') && typeof tmLoad === 'function') tmLoad();
     }
@@ -3475,7 +3497,7 @@
     guideAudio.onerror = () => {
       if (!guideAudio.getAttribute('src')) return;
       playIconSvg.innerHTML = '<path d="M5 3l14 9-14 9V3z"/>';
-      showToast(`⚠️ [${activePartTab || '음원'}] 음원을 불러오지 못했어요. 설정 → 🔍 음원 점검으로 원인을 확인해보세요.`, 6000);
+      showToast(`[${activePartTab || '음원'}] 음원을 불러오지 못했어요. 설정 → 음원 점검으로 원인을 확인해보세요.`, 6000);
     };
 
     guideAudio.onended = () => {
@@ -3489,7 +3511,7 @@
     function paintLoopBtn() {
       if (loopA === null) { audioABBtn.textContent = 'A–B'; audioABBtn.classList.remove('on'); }
       else if (loopB === null) { audioABBtn.textContent = 'A ' + fmtTime(loopA) + ' → B'; audioABBtn.classList.add('on'); }
-      else { audioABBtn.textContent = '🔁 ' + fmtTime(loopA) + '–' + fmtTime(loopB); audioABBtn.classList.add('on'); }
+      else { audioABBtn.textContent = 'A–B ' + fmtTime(loopA) + '–' + fmtTime(loopB); audioABBtn.classList.add('on'); }
     }
     function clearLoop() {
       loopA = loopB = null;
@@ -3542,7 +3564,7 @@
       mixer.playing = false;
       cancelAnimationFrame(mixer.raf);
       mixer.offset = keepOffset ? (pos >= mixer.dur ? 0 : pos) : 0;
-      document.getElementById('mixerPlayBtn').textContent = '▶ 재생';
+      document.getElementById('mixerPlayBtn').textContent = '재생';
       mixerPaintTime();
     }
     function mixerStart() {
@@ -3561,7 +3583,7 @@
         mixer.sources[0] && (mixer.sources[0].onended = () => { if (mixer.playing && mixerPos() >= mixer.dur - 0.1) mixerStop(false); });
         mixer.startCtx = t0;
         mixer.playing = true;
-        document.getElementById('mixerPlayBtn').textContent = '⏸ 일시정지';
+        document.getElementById('mixerPlayBtn').textContent = '일시정지';
         const tick = () => { if (!mixer.playing) return; mixerPaintTime(); mixer.raf = requestAnimationFrame(tick); };
         tick();
       };
@@ -3600,7 +3622,7 @@
           row.style.flexWrap = 'wrap';
           row.innerHTML = `<span class="mix-name">${escapeHtml(p)}</span>
             <input type="range" min="0" max="1" step="0.01" value="${mixer.vols[p]}" aria-label="${escapeHtml(p)} 볼륨" />
-            <button type="button" data-solo="${escapeHtml(p)}" title="이 파트만 듣기">🎧</button>
+            <button type="button" data-solo="${escapeHtml(p)}" title="이 파트만 듣기">솔로</button>
             <div class="am-name" style="width:100%; font-size:10.5px; color:var(--text-secondary);">${fmtTime(buf.duration)} · <span data-fname>…</span></div>`;
           fileNameFor(raw).then(n => { const el = row.querySelector('[data-fname]'); if (el) el.textContent = n || '(이름 모름)'; });
           row.querySelector('input').oninput = (e) => { mixer.vols[p] = parseFloat(e.target.value); mixerApplyGains(); };
@@ -3682,7 +3704,7 @@
         row.className = 'am-row';
         row.innerHTML = `<div class="am-top"><b style="width:34px; color:var(--text-primary); font-size:12px;">${p}</b>
           <button type="button" data-a="pick">${raw ? '바꾸기' : '고르기'}</button>
-          ${raw ? '<button type="button" data-a="play">▶ 듣기</button><button type="button" data-a="clear">해제</button>' : ''}</div>
+          ${raw ? '<button type="button" data-a="play">듣기</button><button type="button" data-a="clear">해제</button>' : ''}</div>
           <div class="am-name">${raw ? '불러오는 중…' : '연결된 파일 없음'}</div>`;
         row.querySelector('[data-a=pick]').onclick = () => openAmPicker(p);
         const clr = row.querySelector('[data-a=clear]');
@@ -3694,14 +3716,14 @@
       });
     }
     function previewAudio(raw, btn) {
-      if (amPreview) { stopAmPreview(); if (btn) btn.textContent = '▶ 듣기'; return; }
+      if (amPreview) { stopAmPreview(); if (btn) btn.textContent = '듣기'; return; }
       const a = new Audio(resolvePlayableAudioUrl(raw));
       amPreview = a;
       if (btn) btn.textContent = '■ 멈춤';
-      a.onended = () => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; };
-      a.onerror = () => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; showToast('이 파일은 재생할 수 없어요.', 3000); };
-      a.play().catch(() => { amPreview = null; if (btn) btn.textContent = '▶ 듣기'; });
-      setTimeout(() => { if (amPreview === a) { stopAmPreview(); if (btn) btn.textContent = '▶ 듣기'; } }, 10000);
+      a.onended = () => { amPreview = null; if (btn) btn.textContent = '듣기'; };
+      a.onerror = () => { amPreview = null; if (btn) btn.textContent = '듣기'; showToast('이 파일은 재생할 수 없어요.', 3000); };
+      a.play().catch(() => { amPreview = null; if (btn) btn.textContent = '듣기'; });
+      setTimeout(() => { if (amPreview === a) { stopAmPreview(); if (btn) btn.textContent = '듣기'; } }, 10000);
     }
     function openAudioMap() {
       if (!currentSong) return;
@@ -3723,7 +3745,7 @@
         const d = document.createElement('div');
         d.className = 'am-pick';
         d.innerHTML = `<div class="am-pn">${escapeHtml(f.name)}${from ? `<small>다른 곡 폴더: ${escapeHtml(from)}</small>` : ''}</div>
-          <button type="button" data-a="play">▶</button><button type="button" class="btn-gold" data-a="sel">선택</button>`;
+          <button type="button" data-a="play">듣기</button><button type="button" class="btn-gold" data-a="sel">선택</button>`;
         const url = `https://drive.google.com/file/d/${f.id}/view`;
         d.querySelector('[data-a=play]').onclick = (e) => previewAudio(url, e.currentTarget);
         d.querySelector('[data-a=sel]').onclick = () => { stopAmPreview(); amDraft[amPickPart] = url; closeAmPicker(); };
@@ -4057,10 +4079,10 @@
       await Promise.all(rows.map(async (r, i) => {
         const res = await r.run();
         if (res.ok === false) bad++;
-        const icon = res.ok === true ? '✅' : res.ok === null ? '⚠️' : '❌';
+        const icon = `<span style="color:${res.ok === true ? '#2E7D5B' : res.ok === null ? '#8A6D0F' : '#C0392B'};">●</span>`;
         document.getElementById(`chk_${i}`).innerHTML = `${icon} <b>${escapeHtml(r.label)}</b> — ${escapeHtml(res.msg)}`;
       }));
-      box.insertAdjacentHTML('beforeend', `<div style="margin-top:4px;color:${bad ? '#ff9b9b' : '#8fe3a1'};">${bad ? `문제 ${bad}건 발견` : '모두 정상이에요'}</div>`);
+      box.insertAdjacentHTML('beforeend', `<div style="margin-top:4px;color:${bad ? '#C0392B' : '#2E7D5B'};">${bad ? `문제 ${bad}건 발견` : '모두 정상이에요'}</div>`);
       btn.disabled = false;
     };
 
@@ -4237,7 +4259,7 @@
           quota = `<br>이 앱 전체 사용량: ${fmtMB(e.usage || 0)} / 허용 약 ${fmtMB(e.quota || 0)}`;
         }
       } catch (e) {}
-      el.innerHTML = `🎵 음원 캐시: <b>${fmtMB(m.audio)}</b> (${m.audioN}개)<br>📄 악보 캐시: <b>${fmtMB(m.score)}</b> (${m.scoreN}개)${quota}`;
+      el.innerHTML = `음원 캐시: <b>${fmtMB(m.audio)}</b> (${m.audioN}개)<br>악보 캐시: <b>${fmtMB(m.score)}</b> (${m.scoreN}개)${quota}`;
     }
     document.getElementById('menuStorageBtn').onclick = () => {
       appMenuModal.classList.remove('open');
@@ -4253,13 +4275,13 @@
       audioBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
       audioBlobUrls.clear();
       await clearCachesByPrefix('audio_');
-      showToast('🎵 음원 캐시를 지웠어요.', 2500);
+      showToast('음원 캐시를 지웠어요.', 2500);
       refreshStorageInfo();
     };
     document.getElementById('clearScoreCacheBtn').onclick = async () => {
       if (!confirm('저장해 둔 악보를 모두 지울까요? (다음에 열 때 다시 내려받습니다)')) return;
       await clearCachesByPrefix('file_');
-      showToast('📄 악보 캐시를 지웠어요.', 2500);
+      showToast('악보 캐시를 지웠어요.', 2500);
       refreshStorageInfo();
     };
 
@@ -4292,7 +4314,7 @@
       appMenuModal.classList.remove('open');
       if (adminUser) {
         if (confirm('관리자 모드를 잠글까요? (이 기기는 다시 클라우드에 저장할 수 없게 됩니다)')) {
-          try { await firebase.auth().signOut(); showToast('🔒 관리자 모드가 잠겼어요.', 2500); } catch (e) {}
+          try { await firebase.auth().signOut(); showToast('관리자 모드가 잠겼어요.', 2500); } catch (e) {}
         }
         return;
       }
@@ -4317,7 +4339,7 @@
         document.getElementById('adminPwInput').value = '';
         resetViewportZoom();
         document.getElementById('adminModal').classList.remove('open');
-        showToast('🔓 관리자 모드 켜짐 — 이제 저장하면 클라우드에도 반영돼요.', 4000);
+        showToast('관리자 모드 켜짐 — 이제 저장하면 클라우드에도 반영돼요.', 4000);
       } catch (e) {
         msg.style.color = '#ff9b9b'; msg.textContent = adminErrorText(e);
       }
@@ -4413,7 +4435,7 @@
     function teamRender() {
       const body = tmEl('teamBody'), back = tmEl('teamBackBtn');
       tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">관리자</span>'
-        : (TM.me ? `👤 <b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
+        : (TM.me ? `<b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
       { const T = { events: ['일정', 'SCHEDULE'], polls: ['투표', 'VOTE'], members: ['단원 관리', 'MEMBERS'] }[TM.tab] || ['일정 · 투표', 'TEAM'];
         const th = tmEl('teamTitle'); th.textContent = T[0]; th.dataset.eb = T[1]; }
@@ -4457,7 +4479,7 @@
     }
     const tmBack = () => { TM.view = 'list'; TM.cur = null; teamRender(); };
     // ---- 일정 / 출석 ----
-    const TM_ST = { yes: '✅ 참석', late: '⏰ 지각', no: '❌ 불참' };
+    const TM_ST = { yes: '참석', late: '지각', no: '불참' };
     async function tmOpenEvent(id) {
       TM.cur = id; TM.view = 'event'; TM.att = []; TM.loading = true; teamRender();
       try { TM.att = (await tmWait(tmCol('events').doc(id).collection('attendance').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
@@ -4482,12 +4504,12 @@
         ${nm('yes')}${nm('late')}${nm('no')}
         ${none.length ? `<div class="tm-names mute"><span class="t">미응답 ${none.length}</span>${escapeHtml(tmNames(none).join(', '))}</div>` : ''}`;
       if (adminUser) {
-        h += '<div class="tm-h">관리자: 단원별 출석 수정</div>' + TM.members.map(m => {
+        h += '<div class="tm-h">단원별 출석 수정</div><div class="tm-adm">' + TM.members.map(m => {
           const a = TM.att.find(x => x.id === m.id);
-          return `<div class="tm-row" style="padding:4px 0; border-top:1px solid rgba(56,68,94,0.10);"><span style="min-width:64px;">${escapeHtml(m.name)}</span>
-            ${Object.keys(TM_ST).map(st => `<button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="${st}" class="${a && a.status === st ? 'on' : ''}">${TM_ST[st].slice(0, 1)}</button>`).join('')}
-            <button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="">비움</button></div>`;
-        }).join('') + `<div class="tm-row" style="margin-top:12px;"><button type="button" data-act="editEvent">일정 수정</button><button type="button" data-act="delEvent">일정 삭제</button></div>`;
+          return `<div class="tm-ar"><span class="n">${escapeHtml(m.name)}</span><div class="tm-seg">
+            ${Object.keys(TM_ST).map(st => `<button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="${st}" class="s-${st}${a && a.status === st ? ' on' : ''}">${TM_ST[st]}</button>`).join('')}</div>
+            <button type="button" class="clr" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="" aria-label="비움">✕</button></div>`;
+        }).join('') + `</div><div class="tm-row" style="margin-top:14px;"><button type="button" data-act="editEvent">일정 수정</button><button type="button" data-act="delEvent">일정 삭제</button></div>`;
       }
       return h;
     }
@@ -4496,7 +4518,7 @@
       try {
         if (!st) await tmWait(ref.delete());
         else await tmWait(ref.set({ status: st, name, at: Date.now(), by }));
-        showToast('✅ 출석 저장됨', 1800);
+        showToast('출석 저장됨', 1800);
       } catch (e) { showToast(tmErr(e), 6000); }
       await tmOpenEvent(TM.cur);
     }
@@ -4593,7 +4615,7 @@
             if (e && e.code === 'permission-denied') { showToast('이미 다른 기기에 연결된 이름이에요. 본인이 맞다면 관리자에게 연결 해제를 요청하세요.', 6000); await tmLoad(); return; }
             throw e;
           }
-          showToast(`👤 ${m.name}님으로 연결됐어요`, 2500);
+          showToast(`${m.name}님으로 연결됐어요`, 2500);
           await tmLoad();
         }
         else if (act === 'tab') {
@@ -4607,7 +4629,7 @@
           const code = tmVal('tmCodeSet');
           if (code.length < 6) { showToast('코드는 6자 이상으로 정해주세요. (8자 이상 권장)', 3500); return; }
           await tmWait(firestoreDb.collection('config').doc('team').set({ code, at: Date.now() }));
-          TM.curCode = code; showToast('🔑 입장코드가 저장됐어요', 2500); teamRender();
+          TM.curCode = code; showToast('입장코드가 저장됐어요', 2500); teamRender();
         }
         else if (act === 'release') {
           const m = TM.members.find(x => x.id === d.id), uid = TM.claimed[d.id];
@@ -4630,7 +4652,7 @@
           if (!data.title || !data.date) { showToast('제목과 날짜는 꼭 입력해주세요.', 2500); return; }
           if (TM.cur) await tmWait(tmCol('events').doc(TM.cur).set(data, { merge: true }));
           else await tmWait(tmCol('events').add({ ...data, createdAt: Date.now() }));
-          showToast('📅 일정 저장됨', 1800);
+          showToast('일정 저장됨', 1800);
           const keep = TM.cur; await tmLoad(); if (keep) await tmOpenEvent(keep); else tmBack();
         }
         else if (act === 'delEvent') {
@@ -4646,7 +4668,7 @@
           const options = tmVal('tmPoOpts').split('\n').map(x => x.trim()).filter(Boolean);
           if (!title || options.length < 2 || options.length > 10) { showToast('질문과 선택지 2~10개를 입력해주세요.', 3000); return; }
           await tmWait(tmCol('polls').add({ title, options, multi: tmEl('tmPoMulti').checked, anon: tmEl('tmPoAnon').checked, closed: false, createdAt: Date.now() }));
-          showToast('🗳️ 투표가 만들어졌어요', 2000);
+          showToast('투표가 만들어졌어요', 2000);
           await tmLoad(); TM.tab = 'polls'; tmBack();
         }
         else if (act === 'vote') {
@@ -4656,7 +4678,7 @@
           const ref = tmCol('polls').doc(TM.cur).collection('votes').doc(me.id);
           const ex = await tmWait(ref.get());
           if (ex.exists && !TM.editVote) { showToast('이미 투표하셨어요. "내 표 바꾸기"로 바꿀 수 있어요.', 3500); }
-          else { await tmWait(ref.set({ choices, name: me.name, at: Date.now() })); showToast(ex.exists ? '✏️ 내 표를 바꿨어요' : '🗳️ 투표 완료!', 2000); }
+          else { await tmWait(ref.set({ choices, name: me.name, at: Date.now() })); showToast(ex.exists ? '내 표를 바꿨어요' : '투표 완료', 2000); }
           TM.editVote = false;
           await tmOpenPoll(TM.cur);
         }
@@ -4679,7 +4701,7 @@
           const fresh = [...new Set(names)].filter(n => !have.has(n));
           if (!fresh.length) { showToast('추가할 새 이름이 없어요. (이미 있는 이름은 건너뜁니다)', 3000); return; }
           for (const n of fresh) await tmWait(tmCol('members').add({ name: n, createdAt: Date.now() }));
-          showToast(`👥 ${fresh.length}명 추가됨`, 2000);
+          showToast(`${fresh.length}명 추가됨`, 2000);
           await tmLoad();
         }
         else if (act === 'delMember') {
