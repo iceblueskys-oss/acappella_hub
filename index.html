@@ -4093,7 +4093,7 @@
     // ===== 📅 일정 · 🗳️ 투표 · 출석 =====
     // 컬렉션: members(단원 명단, 관리자만 쓰기) / member_pins(본인이 처음 한 번만 생성) /
     //        polls/{id}/votes/{memberId} (문서 ID = 단원 ID → 1인 1표) / events/{id}/attendance/{memberId}
-    const TM = { members: [], polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, loading: false, err: '', fails: 0, lockUntil: 0 };
+    const TM = { members: [], polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, editVote: false, loading: false, err: '', fails: 0, lockUntil: 0 };
     const TM_ME_KEY = 'acappella_team_me';
     const TM_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
     const tmEl = id => document.getElementById(id);
@@ -4282,7 +4282,7 @@
     }
     // ---- 투표 ----
     async function tmOpenPoll(id) {
-      TM.cur = id; TM.view = 'poll'; TM.votes = []; TM.loading = true; teamRender();
+      TM.cur = id; TM.view = 'poll'; TM.editVote = false; TM.votes = []; TM.loading = true; teamRender();
       try { TM.votes = (await tmWait(tmCol('polls').doc(id).collection('votes').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
       catch (e) { TM.err = tmErr(e); }
       TM.loading = false; teamRender();
@@ -4294,12 +4294,15 @@
       const myVote = TM.me && TM.votes.find(v => v.id === TM.me.id);
       const showRes = !!myVote || po.closed || adminUser;
       let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
-        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (제출 후 변경 불가)</div>`;
-      if (!myVote && !po.closed) {
-        h += opts.map((o, i) => `<label class="tm-card" style="display:flex; gap:8px; align-items:center;"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" style="width:18px; height:18px;" /> <span>${escapeHtml(o)}</span></label>`).join('')
-          + '<button type="button" class="btn-gold" data-act="vote">🗳️ 투표하기</button>';
+        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
+      if ((!myVote || TM.editVote) && !po.closed) {
+        const prev = new Set((myVote && myVote.choices) || []);
+        h += (myVote ? '<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">내 표를 바꾸는 중이에요. 새로 고르고 저장해주세요.</div>' : '')
+          + opts.map((o, i) => `<label class="tm-card" style="display:flex; gap:8px; align-items:center;"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" ${prev.has(i) ? 'checked' : ''} style="width:18px; height:18px;" /> <span>${escapeHtml(o)}</span></label>`).join('')
+          + (myVote ? '<div class="tm-row"><button type="button" class="btn-gold" data-act="vote">저장</button><button type="button" data-act="cancelEditVote">취소</button></div>' : '<button type="button" class="btn-gold" data-act="vote">🗳️ 투표하기</button>');
       } else if (myVote) {
-        h += `<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">✔ 투표 완료 — 내 선택: ${escapeHtml((myVote.choices || []).map(i => opts[i]).join(', '))}</div>`;
+        h += `<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">✔ 투표 완료 — 내 선택: ${escapeHtml((myVote.choices || []).map(i => opts[i]).join(', '))}</div>`
+          + (po.closed ? '' : '<button type="button" data-act="editVote">✏️ 내 표 바꾸기</button>');
       }
       if (showRes) {
         const total = TM.votes.length;
@@ -4370,10 +4373,13 @@
           const me = await tmEnsureMe(); if (!me) return;
           const ref = tmCol('polls').doc(TM.cur).collection('votes').doc(me.id);
           const ex = await tmWait(ref.get());
-          if (ex.exists) { showToast('이미 투표하셨어요. 투표는 한 번만 할 수 있어요.', 3500); }
-          else { await tmWait(ref.set({ choices, name: me.name, at: Date.now() })); showToast('🗳️ 투표 완료!', 2000); }
+          if (ex.exists && !TM.editVote) { showToast('이미 투표하셨어요. "내 표 바꾸기"로 바꿀 수 있어요.', 3500); }
+          else { await tmWait(ref.set({ choices, name: me.name, at: Date.now() })); showToast(ex.exists ? '✏️ 내 표를 바꿨어요' : '🗳️ 투표 완료!', 2000); }
+          TM.editVote = false;
           await tmOpenPoll(TM.cur);
         }
+        else if (act === 'editVote') { TM.editVote = true; teamRender(); }
+        else if (act === 'cancelEditVote') { TM.editVote = false; teamRender(); }
         else if (act === 'togglePoll') {
           const po = TM.polls.find(p => p.id === TM.cur);
           await tmWait(tmCol('polls').doc(TM.cur).set({ closed: !po.closed }, { merge: true }));
