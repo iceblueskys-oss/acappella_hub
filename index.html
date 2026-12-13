@@ -1112,6 +1112,40 @@
     .tm-res.lead .tm-res-c { color: #C3C9D8; }
     .tm-res small { display: block; font-size: 12.5px; margin-top: 6px; color: var(--text-secondary); line-height: 1.5; }
     .tm-res.lead small { color: #C3C9D8; }
+
+    /* ===== 관리자 버튼 / 생성 폼 ===== */
+    .tm-tabs { margin: 4px 0 14px; }
+    .tm-tabs button { flex: none; height: 36px; padding: 0 16px; border-radius: 18px; border: 1.5px solid var(--navy); background: transparent; color: var(--navy); font-size: 13px; font-weight: 700; }
+    .tm-tabs button span { color: var(--text-gold); margin-left: 2px; }
+    .tm-tabs button.on { background: var(--navy); color: #F2F5FA; border-color: var(--navy); }
+    .tm-add { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 56px; border-radius: 18px; border: 1.5px dashed rgba(56,68,94,0.35); background: rgba(255,255,255,0.6); color: var(--navy); font-size: 15px; font-weight: 700; margin: 0 0 16px; }
+    .tm-add span { font-size: 22px; line-height: 1; color: var(--gold-ink); font-weight: 400; }
+    .tm-add:active { background: #fff; }
+    .tm-form .tm-h { border-top: none; padding-top: 0; margin: 22px 0 8px; font-size: 12px; letter-spacing: .08em; font-weight: 700; color: var(--navy); }
+    .tm-form .tm-h:first-child { margin-top: 6px; }
+    .tm-form .tm-h small { font-weight: 400; letter-spacing: 0; color: var(--text-secondary); margin-left: 6px; font-size: 11.5px; }
+    #teamBody .tm-in { border-radius: 14px; border: 1.5px solid var(--border-subtle); background: #fff; padding: 14px 16px; margin: 0; font-size: 16px; line-height: 1.5; color: var(--navy); box-shadow: 0 1px 2px rgba(56,68,94,0.04); }
+    #teamBody .tm-in:focus { outline: none; border-color: var(--text-gold); box-shadow: 0 0 0 3px rgba(201,162,39,0.18); }
+    #teamBody .tm-in::placeholder { color: #A7ADBD; }
+    #teamBody textarea.tm-in { resize: none; }
+    .tm-form .tm-row { gap: 10px; flex-wrap: nowrap; }
+    .tm-sws { background: #fff; border: 1px solid var(--border-subtle); border-radius: 18px; overflow: hidden; margin-bottom: 8px; }
+    .tm-sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin: 0; }
+    .tm-sw + .tm-sw { border-top: 1px solid var(--border-subtle); }
+    .tm-sw b { display: block; font-size: 15px; color: var(--navy); }
+    .tm-sw small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .tm-sw input { -webkit-appearance: none; appearance: none; flex-shrink: 0; width: 51px; height: 31px; border-radius: 16px; background: #D5D9E3; position: relative; transition: background .2s; margin: 0; border: none; }
+    .tm-sw input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.25); transition: transform .2s; }
+    .tm-sw input:checked { background: var(--navy); }
+    .tm-sw input:checked::after { transform: translateX(20px); background: #fff; }
+    .tm-form .tm-cta { margin-top: 22px; }
+    #teamBody > .btn-gold, #teamBody .tm-row .btn-gold { height: 48px; padding: 0 22px; border-radius: 24px; border: none; background: var(--navy); color: #F2F5FA; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+    #teamBody > .btn-gold { width: 100%; margin-top: 10px; }
+    #teamBody .tm-row .btn-gold { flex-shrink: 0; }
+    #teamBody .tm-row button:not(.btn-gold):not(.tm-cta):not(.tm-ghost) { height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--border-subtle); background: #fff; color: var(--navy); font-size: 12.5px; font-weight: 700; }
+    #teamBody .tm-row button.on { background: var(--navy); color: #F2F5FA; border-color: var(--navy); }
+    #teamBody .tm-row button[data-act^="del"] { color: #C0392B; border-color: rgba(192,57,43,0.35); }
+    #teamBackBtn { height: 40px; padding: 0 18px; border: 1.5px solid var(--border-subtle); border-radius: 20px; background: #fff; font-weight: 700; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -4376,7 +4410,7 @@
     function tmNames(ids) { return ids.map(id => (TM.members.find(m => m.id === id) || {}).name).filter(Boolean); }
     function teamRender() {
       const body = tmEl('teamBody'), back = tmEl('teamBackBtn');
-      tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">🔓 관리자</span>'
+      tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">관리자</span>'
         : (TM.me ? `👤 <b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
       { const T = { events: ['일정', 'SCHEDULE'], polls: ['투표', 'VOTE'], members: ['단원 관리', 'MEMBERS'] }[TM.tab] || ['일정 · 투표', 'TEAM'];
@@ -4389,21 +4423,21 @@
         : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
     }
     function tmListHtml() {
-      const tabs = !adminUser ? '' : `<div class="tm-tabs">
-        ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">👥 단원</button>` : ''}</div>`;
+      const tabs = (!adminUser || TM.tab === 'members') ? '' : `<div class="tm-tabs">
+        ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">단원 관리 <span>›</span></button>` : ''}</div>`;
       if (TM.tab === 'events') {
         const today = tmToday();
         const key = e => (e.date || '9999') + (e.time || '');
         const up = TM.events.filter(e => (e.date || '9999') >= today).sort((a, b) => key(a).localeCompare(key(b)));
         const past = TM.events.filter(e => (e.date || '9999') < today).sort((a, b) => key(b).localeCompare(key(a)));
         const card = e => `<button type="button" class="tm-card" data-act="event" data-id="${escapeHtml(e.id)}"><div class="tm-evrow">${tmDayHtml(e)}<div><b>${escapeHtml(e.title || '(제목 없음)')}</b><small>${escapeHtml(tmDateLabel(e))}${e.place ? ' · ' + escapeHtml(e.place) : ''}</small></div></div></button>`;
-        return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newEvent">＋ 새 일정</button>' : '')
+        return tabs + (adminUser ? '<button type="button" class="tm-add" data-act="newEvent"><span>＋</span>새 일정 만들기</button>' : '')
           + '<div class="tm-h">다가오는 일정</div>' + (up.map(card).join('') || '<div class="tm-h">예정된 일정이 없어요.</div>')
           + (past.length ? '<div class="tm-h">지난 일정</div>' + past.slice(0, 20).map(card).join('') : '');
       }
       if (TM.tab === 'polls') {
         const card = p => `<button type="button" class="tm-pcard${p.closed ? ' closed' : ''}" data-act="poll" data-id="${escapeHtml(p.id)}"><div class="tm-pc-top"><span class="tm-pc-st">${p.closed ? '마감' : '진행 중'}</span><span class="tm-pc-go">›</span></div><div class="tm-pc-t">${escapeHtml(p.title || '(제목 없음)')}</div><div class="tm-pc-m">${(p.options || []).length}개 항목${p.multi ? ' · 복수 선택' : ' · 한 가지 선택'}${p.anon ? ' · 익명' : ' · 기명'}</div></button>`;
-        return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newPoll">＋ 새 투표</button>' : '')
+        return tabs + (adminUser ? '<button type="button" class="tm-add" data-act="newPoll"><span>＋</span>새 투표 만들기</button>' : '')
           + (TM.polls.map(card).join('') || '<div class="tm-h">투표가 없어요.</div>');
       }
       // 단원 관리 (관리자)
@@ -4466,11 +4500,11 @@
     }
     function tmEventFormHtml() {
       const ev = TM.cur ? TM.events.find(e => e.id === TM.cur) || {} : {};
-      return `<div class="tm-h">제목</div><input id="tmEvTitle" class="tm-in" value="${escapeHtml(ev.title || '')}" placeholder="예) 정기 연습" />
+      return `<div class="tm-form"><div class="tm-h">제목</div><input id="tmEvTitle" class="tm-in" value="${escapeHtml(ev.title || '')}" placeholder="예) 정기 연습" />
         <div class="tm-h">날짜 / 시간</div><div class="tm-row"><input id="tmEvDate" class="tm-in" type="date" style="flex:1;" value="${escapeHtml(ev.date || '')}" /><input id="tmEvTime" class="tm-in" type="time" style="flex:1;" value="${escapeHtml(ev.time || '')}" /></div>
         <div class="tm-h">장소</div><input id="tmEvPlace" class="tm-in" value="${escapeHtml(ev.place || '')}" />
         <div class="tm-h">메모</div><textarea id="tmEvMemo" class="tm-in" rows="3">${escapeHtml(ev.memo || '')}</textarea>
-        <button type="button" class="btn-gold" data-act="saveEvent">저장</button>`;
+        <button type="button" class="tm-cta" data-act="saveEvent">저장</button></div>`;
     }
     // ---- 투표 ----
     async function tmOpenPoll(id) {
@@ -4521,11 +4555,12 @@
       return h;
     }
     function tmPollFormHtml() {
-      return `<div class="tm-h">질문</div><input id="tmPoTitle" class="tm-in" placeholder="예) 송년 모임 날짜" />
-        <div class="tm-h">선택지 (한 줄에 하나, 2~10개)</div><textarea id="tmPoOpts" class="tm-in" rows="4" placeholder="12/21 토&#10;12/22 일"></textarea>
-        <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0;"><input type="checkbox" id="tmPoMulti" /> 복수 선택 허용</label>
-        <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0 10px;"><input type="checkbox" id="tmPoAnon" /> 익명 (결과에 이름 숨김)</label>
-        <button type="button" class="btn-gold" data-act="savePoll">투표 만들기</button>`;
+      return `<div class="tm-form"><div class="tm-h">질문</div><input id="tmPoTitle" class="tm-in" placeholder="예) 송년 모임 날짜" />
+        <div class="tm-h">선택지 <small>한 줄에 하나 · 2~10개</small></div><textarea id="tmPoOpts" class="tm-in" rows="4" placeholder="12/21 토&#10;12/22 일"></textarea>
+        <div class="tm-h">옵션</div>
+        <div class="tm-sws"><label class="tm-sw"><span><b>복수 선택 허용</b><small>여러 항목을 고를 수 있어요</small></span><input type="checkbox" id="tmPoMulti" /></label>
+        <label class="tm-sw"><span><b>익명 투표</b><small>결과에 이름이 보이지 않아요</small></span><input type="checkbox" id="tmPoAnon" /></label></div>
+        <button type="button" class="tm-cta" data-act="savePoll">투표 만들기</button></div>`;
     }
     const tmVal = id => (tmEl(id) ? tmEl(id).value.trim() : '');
     async function tmAct(act, d) {
