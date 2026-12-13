@@ -912,17 +912,96 @@
       :root { --safe-top: calc(env(safe-area-inset-top, 0px) + 6px); }
     }
   </style>
+  <style id="magTheme">
+    /* ===== MAG 테마 (B × MAG): 차가운 연한 배경 + 네이비 + 골드 ===== */
+    :root {
+      --bg-base: #F2F5FA; --surface-deep: #FFFFFF; --surface-elevated: #FFFFFF; --surface-highlight: #E6EBF4;
+      --border-subtle: rgba(56,68,94,0.13); --border-metallic: rgba(201,162,39,0.55);
+      --text-primary: #38445E; --text-secondary: #6B7287; --text-gold: #C9A227; --gold-glow: rgba(201,162,39,0.25);
+      --navy: #38445E; --gold-ink: #8A6D0F;
+      --sop-accent: #E5566D; --alto-accent: #D99A0B; --tenor-accent: #1FA877; --bari-accent: #8B5CF6; --bass-accent: #3B82F6;
+      --serif: 'Noto Serif KR','Nanum Myeongjo','AppleMyungjo','Apple SD Gothic Neo',serif;
+    }
+    /* 어두운 패널(플레이어 등)은 안쪽 글자색을 밝게 되돌림 */
+    #audioBar, #drawingToolbar, #ytFloatingContainer, #audioReopenBtn, #focusExitBtn, .ios-add-hint {
+      --text-primary: #F2F5FA; --text-secondary: #AEB4C8; --surface-elevated: rgba(255,255,255,0.10); --surface-highlight: rgba(255,255,255,0.18); --border-subtle: rgba(255,255,255,0.14);
+    }
+    body { background: var(--bg-base); color: var(--text-primary); }
+    #libraryView { background: #F2F5FA; padding-left: 20px; padding-right: 20px; }
+    .lib-header { margin-bottom: 18px; align-items: flex-start; }
+    .lib-brand { display: flex; align-items: center; gap: 10px; }
+    .lib-wordmark { font-family: 'Abril Fatface','Noto Serif KR',serif; font-size: 25px; line-height: 1; letter-spacing: .02em; color: var(--navy); font-weight: 800; }
+    .lib-wm-sub { font-size: 7.5px; letter-spacing: .14em; color: var(--text-secondary); margin-top: 3px; font-weight: 600; white-space: nowrap; }
+    .song-action-cue { display: none; }
+    .lib-title { color: var(--navy); }
+    .search-input { background: #fff; border: 1px solid var(--border-subtle); color: var(--navy); border-radius: 22px; padding: 12px 16px 12px 38px; font-size: 14px; }
+    .search-icon { left: 14px; }
+    .lib-filters { gap: 22px; margin: 4px 0 6px; }
+    .lib-filter { flex: none; background: none; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; color: var(--text-secondary); padding: 6px 2px; font-size: 14px; font-weight: 500; }
+    .lib-filter.on { background: none; border-bottom-color: var(--text-gold); color: var(--navy); font-weight: 700; }
+    .song-card-list { gap: 0; counter-reset: sn; border-top: 1px solid var(--border-subtle); }
+    .song-card { background: transparent; border: none; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding: 16px 2px 16px 38px; counter-increment: sn; }
+    .song-card::after { content: counter(sn, decimal-leading-zero); position: absolute; left: 2px; top: 19px; font-family: var(--serif); font-size: 12.5px; color: var(--text-secondary); }
+    .song-card:active { background: rgba(201,162,39,0.09); transform: none; border-color: var(--border-subtle); }
+    .song-title-text { color: var(--navy); font-family: var(--serif); font-size: 17px; font-weight: 700; }
+    .folder-tag-icon { color: var(--gold-ink); }
+    .meta-chip { background: rgba(56,68,94,0.08); color: var(--text-secondary); }
+    .meta-chip.audio-chip { background: rgba(201,162,39,0.14); color: var(--gold-ink); border-color: rgba(201,162,39,0.35); }
+    .song-action-cue { background: rgba(56,68,94,0.07); color: var(--text-secondary); }
+    .song-card:active .song-action-cue { background: var(--text-gold); color: var(--navy); }
+    .fav-btn { color: rgba(56,68,94,0.28); }
+    .fav-btn.on { color: var(--text-gold); }
+    .ab-btn { border-color: var(--border-subtle); background: rgba(56,68,94,0.05); color: var(--text-secondary); }
+    .ab-btn.on { background: rgba(201,162,39,0.2); border-color: rgba(201,162,39,0.7); color: var(--gold-ink); }
+    header { background: #F2F5FA; border-bottom: 1px solid var(--border-subtle); box-shadow: none; }
+    button.active { color: var(--navy) !important; }
+    .btn-gold { color: var(--navy); border-color: rgba(201,162,39,0.65); background: rgba(201,162,39,0.14); }
+    .viewer-song-name { color: var(--navy); font-family: var(--serif); }
+    .pitch-capsule { background: #fff; border: 1px solid var(--border-subtle); }
+    .pitch-val { color: var(--navy); }
+    .metro-led { background: #C5CAD8; }
+    main { background: #E9EDF5; }
+    .sheet-wrapper { box-shadow: 0 8px 28px rgba(56,68,94,0.18); }
+    body.invert-mode { background: #000; }
+    /* 플레이어 바: 네이비 패널 + 골드 포인트 */
+    #audioBar { background: var(--navy); border: none; box-shadow: 0 14px 34px rgba(56,68,94,0.38); }
+    #audioReopenBtn { background: var(--navy); border-color: rgba(255,255,255,0.2); }
+    #audioPlayBtn { background: var(--text-gold); color: var(--navy); border-color: transparent; }
+    .part-track-selector { background: rgba(255,255,255,0.10); border-color: transparent; }
+    .part-tab { color: #C3C9D8; }
+    .part-tab.active, .part-tab.active[data-part] { background: var(--text-gold); color: var(--navy); box-shadow: none; }
+    #audioSeek::-webkit-slider-thumb { border-color: var(--navy); }
+    #audioRateBtn { background: rgba(255,255,255,0.12); color: #F2F5FA; }
+    #drawingToolbar { background: var(--navy); border-color: rgba(255,255,255,0.14); box-shadow: 0 8px 24px rgba(56,68,94,0.35); }
+    .yt-float-title { color: #e2e8f0; }
+    /* 모달 */
+    .modal-backdrop { background: rgba(31,42,68,0.45); }
+    .modal { background: #fff; border: 1px solid var(--border-subtle); box-shadow: 0 24px 60px rgba(56,68,94,0.28); }
+    .modal h3 { color: var(--navy); font-family: var(--serif); }
+    .form-group input[type="text"] { background: #fff; color: var(--navy); border-color: var(--border-subtle); }
+    .pitch-edit-card, .piano-wrap, .part-audio-edit-grid { background: #F2F5FA; border-color: var(--border-subtle); }
+    .pitch-pick .pp-val { color: var(--navy); }
+    .pitch-pick.active { background: #fff !important; color: var(--navy) !important; }
+    .modal-actions-sticky { background: linear-gradient(to bottom, rgba(255,255,255,0), #fff 28%); }
+    .menu-action-btn { background: #F2F5FA; }
+    .spinner { border: 2px solid rgba(56,68,94,0.10); border-top: 2px solid var(--text-gold); }
+    /* 일정·투표 등 공용 부품 */
+    .tm-in { background: #fff; color: var(--navy); border-color: var(--border-subtle); }
+    .tm-card { background: #fff; color: var(--navy); border-color: var(--border-subtle); }
+    .tm-tabs button.on, .tm-row button.on { color: var(--navy); }
+    .tm-badge { color: var(--gold-ink); background: rgba(201,162,39,0.16); }
+    .tm-badge.off { background: rgba(56,68,94,0.08); color: var(--text-secondary); }
+    .tm-bar { background: rgba(56,68,94,0.10); }
+    .am-row, .mix-row, .am-pick { border-top-color: var(--border-subtle); }
+    .am-pick, .mix-row .mix-name { color: var(--navy); }
+  </style>
 </head>
 <body>
 
   <div class="view-screen active" id="libraryView">
     <div class="lib-header">
       <div class="lib-title-box">
-        <div class="lib-title">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--text-gold);"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span>Acappella Studio</span>
-        </div>
-        <span class="lib-subtitle">클라우드 동기화 보관함</span>
+        <div class="lib-brand"><svg width="54" height="20" viewBox="270 335 660 260" aria-hidden="true"><line x1="280" x2="920" y1="366" y2="366" stroke="#38445E" stroke-width="8" stroke-linecap="round"/><line x1="280" x2="920" y1="406" y2="406" stroke="#38445E" stroke-width="8" stroke-linecap="round"/><line x1="280" x2="920" y1="446" y2="446" stroke="#38445E" stroke-width="8" stroke-linecap="round"/><line x1="280" x2="920" y1="486" y2="486" stroke="#38445E" stroke-width="8" stroke-linecap="round"/><line x1="280" x2="920" y1="526" y2="526" stroke="#38445E" stroke-width="8" stroke-linecap="round"/><ellipse cx="380" cy="526" rx="31" ry="21" transform="rotate(-22 380 526)" fill="#38445E"/><line x1="406" x2="406" y1="390" y2="526" stroke="#38445E" stroke-width="9" stroke-linecap="round"/><ellipse cx="520" cy="486" rx="31" ry="21" transform="rotate(-22 520 486)" fill="#38445E"/><line x1="546" x2="546" y1="350" y2="486" stroke="#38445E" stroke-width="9" stroke-linecap="round"/><ellipse cx="660" cy="446" rx="31" ry="21" transform="rotate(-22 660 446)" fill="#38445E"/><line x1="634" x2="634" y1="446" y2="578" stroke="#38445E" stroke-width="9" stroke-linecap="round"/><ellipse cx="800" cy="406" rx="31" ry="21" transform="rotate(-22 800 406)" fill="#C9A227"/><line x1="774" x2="774" y1="406" y2="538" stroke="#C9A227" stroke-width="9" stroke-linecap="round"/></svg><div><div class="lib-wordmark">MAG</div><div class="lib-wm-sub">MANNA ACAPELLA GROUP</div></div></div>
       </div>
       <div class="lib-tools">
         <button id="libAddNewBtn" class="btn-gold">
@@ -1125,10 +1204,10 @@
         </div>
       </div>
       <div id="amPicker" style="display:none;">
-        <div id="amPickTitle" style="font-size:13px; font-weight:700; color:#fff; margin-bottom:6px;"></div>
-        <input id="amSearch" type="search" placeholder="파일 이름 검색" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+        <div id="amPickTitle" style="font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;"></div>
+        <input id="amSearch" type="search" placeholder="파일 이름 검색" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(56,68,94,0.16); background:#fff; color:var(--text-primary); font-size:16px;" />
         <div id="amList" style="max-height:38vh; overflow:auto; margin-top:6px;"></div>
-        <input id="amLink" type="url" placeholder="또는 링크 직접 붙여넣기 (드라이브/직접 주소)" style="width:100%; margin-top:8px; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+        <input id="amLink" type="url" placeholder="또는 링크 직접 붙여넣기 (드라이브/직접 주소)" style="width:100%; margin-top:8px; border-radius:7px; padding:8px 10px; border:1px solid rgba(56,68,94,0.16); background:#fff; color:var(--text-primary); font-size:16px;" />
         <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
           <button id="amPickBack" type="button">뒤로</button>
           <button id="amLinkOk" type="button">링크로 지정</button>
@@ -1165,9 +1244,9 @@
         관리자 모드를 켜면 곡 설정·링크·추가한 곡이 클라우드(모든 기기)에 저장됩니다. 꺼져 있어도 이 기기에서는 평소처럼 쓸 수 있어요.
       </p>
       <div class="form-group">
-        <input type="password" id="adminPwInput" autocomplete="current-password" placeholder="관리자 비밀번호" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(255,255,255,0.1); background:#0b0c10; color:#fff; font-size:16px;" />
+        <input type="password" id="adminPwInput" autocomplete="current-password" placeholder="관리자 비밀번호" style="width:100%; border-radius:7px; padding:8px 10px; border:1px solid rgba(56,68,94,0.16); background:#fff; color:var(--text-primary); font-size:16px;" />
       </div>
-      <div id="adminMsg" style="font-size:12px; min-height:16px; color:#ff9b9b;"></div>
+      <div id="adminMsg" style="font-size:12px; min-height:16px; color:#C0392B;"></div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button id="adminCancelBtn" type="button">취소</button>
         <button class="btn-gold" id="adminOkBtn" type="button">켜기</button>
@@ -1179,7 +1258,7 @@
     <div class="modal">
       <h3>도구 및 설정</h3>
       <div class="menu-action-list">
-        <div style="display:flex; align-items:center; justify-content:space-between; background:#181a22; padding:8px 12px; border-radius:10px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; background:#fff; padding:8px 12px; border-radius:10px;">
           <span style="font-size:12.5px; font-weight:600;">화면 줌 크기</span>
           <div style="display:flex; align-items:center; gap:6px;">
             <button id="zoomOutBtn" style="padding:4px 8px;">－</button>
@@ -1239,7 +1318,7 @@
     <div class="modal">
       <h3 id="currentSongModalTitle">악보 설정</h3>
       <p style="font-size: 11px; color: var(--text-secondary); margin-top: -6px;">
-        ☁️ 저장하면 이 기기와 <b style="color:#fff;">클라우드(모든 기기)</b>에 함께 저장돼요. 인터넷이 안 될 때는 이 기기에만 저장되고, 저장 후 결과를 알려드립니다.
+        ☁️ 저장하면 이 기기와 <b style="color:var(--text-primary);">클라우드(모든 기기)</b>에 함께 저장돼요. 인터넷이 안 될 때는 이 기기에만 저장되고, 저장 후 결과를 알려드립니다.
       </p>
 
       <div class="form-group">
@@ -1309,7 +1388,7 @@
     <div class="modal">
       <h3>새로운 악보 등록</h3>
       <p style="font-size: 11px; color: var(--text-secondary); margin-top: -6px;">
-        ⚠️ 등록한 악보는 <b style="color:#fff;">지금 이 브라우저(기기)에만</b> 저장돼요. 다른 기기·다른 사람에게는 보이지 않습니다.
+        ⚠️ 등록한 악보는 <b style="color:var(--text-primary);">지금 이 브라우저(기기)에만</b> 저장돼요. 다른 기기·다른 사람에게는 보이지 않습니다.
       </p>
       <div class="form-group">
         <label>곡 명</label>
@@ -3437,7 +3516,7 @@
         const raw = amDraft[p] || '';
         const row = document.createElement('div');
         row.className = 'am-row';
-        row.innerHTML = `<div class="am-top"><b style="width:34px; color:#fff; font-size:12px;">${p}</b>
+        row.innerHTML = `<div class="am-top"><b style="width:34px; color:var(--text-primary); font-size:12px;">${p}</b>
           <button type="button" data-a="pick">${raw ? '바꾸기' : '고르기'}</button>
           ${raw ? '<button type="button" data-a="play">▶ 듣기</button><button type="button" data-a="clear">해제</button>' : ''}</div>
           <div class="am-name">${raw ? '불러오는 중…' : '연결된 파일 없음'}</div>`;
@@ -4036,8 +4115,8 @@
       }).sort((a, b) => a.rank - b.rank);
       const none = rows.filter(r => r.rank === 0).length, part = rows.filter(r => r.rank === 1).length;
       document.getElementById('auditResult').innerHTML =
-        `<div style="margin-bottom:8px;">전체 ${rows.length}곡 · 음원 없음 <b style="color:#ff9b9b">${none}</b> · 일부 파트만 <b style="color:#f2d675">${part}</b></div>` +
-        rows.map(r => `<div style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><div style="color:#fff;">${escapeHtml(r.title)}</div><div style="color:${r.color}; font-size:11.5px;">${escapeHtml(r.status)}${r.have.length ? ' (등록: ' + escapeHtml(r.have.join(',')) + ')' : ''}</div></div>`).join('');
+        `<div style="margin-bottom:8px;">전체 ${rows.length}곡 · 음원 없음 <b style="color:#C0392B">${none}</b> · 일부 파트만 <b style="color:#8A6D0F">${part}</b></div>` +
+        rows.map(r => `<div style="padding:5px 0; border-top:1px solid rgba(56,68,94,0.10);"><div style="color:var(--text-primary);">${escapeHtml(r.title)}</div><div style="color:${r.color}; font-size:11.5px;">${escapeHtml(r.status)}${r.have.length ? ' (등록: ' + escapeHtml(r.have.join(',')) + ')' : ''}</div></div>`).join('');
       document.getElementById('auditModal').classList.add('open');
     };
     document.getElementById('auditCloseBtn').onclick = () => {
@@ -4157,7 +4236,7 @@
       return `<div class="tm-h">단원 확인</div>
         <div style="font-size:12.5px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">단체방에 공지된 <b>입장코드</b>를 입력하세요. 처음 한 번만 하면 이 기기에 기억돼요.</div>
         <input id="tmCode" class="tm-in" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="입장코드" />
-        <div style="color:#ff9b9b; font-size:12px; min-height:16px;">${escapeHtml(TM.msg || '')}</div>
+        <div style="color:#C0392B; font-size:12px; min-height:16px;">${escapeHtml(TM.msg || '')}</div>
         <button type="button" class="btn-gold" data-act="joinCode">입장</button>`;
     }
 
@@ -4168,7 +4247,7 @@
         : (TM.me ? `👤 <b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
       if (TM.loading) { body.innerHTML = '<div class="tm-h">불러오는 중…</div>'; return; }
-      if (TM.err) { body.innerHTML = `<div style="color:#ff9b9b; font-size:12.5px; line-height:1.5; padding:8px 0;">${escapeHtml(TM.err)}</div><button type="button" data-act="reload">다시 시도</button>`; return; }
+      if (TM.err) { body.innerHTML = `<div style="color:#C0392B; font-size:12.5px; line-height:1.5; padding:8px 0;">${escapeHtml(TM.err)}</div><button type="button" data-act="reload">다시 시도</button>`; return; }
       if (!adminUser && TM.gate !== 'ready') { body.innerHTML = tmGateHtml(); return; }
       const v = TM.view;
       body.innerHTML = v === 'list' ? tmListHtml() : v === 'event' ? tmEventHtml() : v === 'poll' ? tmPollHtml()
@@ -4203,7 +4282,7 @@
         <textarea id="tmNewMembers" class="tm-in" rows="3" placeholder="홍길동&#10;김소프"></textarea>
         <button type="button" class="btn-gold" data-act="addMembers">추가</button>
         <div class="tm-h">단원 ${TM.members.length}명 · 기기 연결 ${Object.keys(TM.claimed).filter(k => TM.members.some(m => m.id === k)).length}명</div>` +
-        TM.members.map(m => `<div class="tm-row" style="padding:5px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="flex:1;">${escapeHtml(m.name)} <span class="tm-badge ${TM.claimed[m.id] ? '' : 'off'}">${TM.claimed[m.id] ? '연결됨' : '미연결'}</span></span>
+        TM.members.map(m => `<div class="tm-row" style="padding:5px 0; border-top:1px solid rgba(56,68,94,0.10);"><span style="flex:1;">${escapeHtml(m.name)} <span class="tm-badge ${TM.claimed[m.id] ? '' : 'off'}">${TM.claimed[m.id] ? '연결됨' : '미연결'}</span></span>
           ${TM.claimed[m.id] ? `<button type="button" data-act="release" data-id="${escapeHtml(m.id)}">연결 해제</button>` : ''}
           <button type="button" data-act="delMember" data-id="${escapeHtml(m.id)}">삭제</button></div>`).join('');
     }
@@ -4224,7 +4303,7 @@
       const answered = new Set(TM.att.map(a => a.id));
       const none = TM.members.filter(m => !answered.has(m.id)).map(m => m.id);
       const list = (st) => `<div class="tm-h">${TM_ST[st]} ${by(st).length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(by(st)).join(', ')) || '-'}</div>`;
-      let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(ev.title || '')}</div>
+      let h = `<div style="font-size:15px; font-weight:700; color:var(--text-primary);">${escapeHtml(ev.title || '')}</div>
         <div style="font-size:12.5px; color:var(--text-secondary); margin:4px 0;">${escapeHtml(tmDateLabel(ev))}${ev.place ? ' · ' + escapeHtml(ev.place) : ''}</div>
         ${ev.memo ? `<div style="font-size:13px; line-height:1.5; white-space:pre-wrap; margin:6px 0;">${escapeHtml(ev.memo)}</div>` : ''}
         ${adminUser ? '<div class="tm-h">관리자 모드: 아래 목록에서 단원별 출석을 수정해요.</div>' : `<div class="tm-h">내 출석 체크${mine ? ' · 현재: ' + TM_ST[mine.status] : ''}</div>
@@ -4234,7 +4313,7 @@
       if (adminUser) {
         h += '<div class="tm-h">관리자: 단원별 출석 수정</div>' + TM.members.map(m => {
           const a = TM.att.find(x => x.id === m.id);
-          return `<div class="tm-row" style="padding:4px 0; border-top:1px solid rgba(255,255,255,0.07);"><span style="min-width:64px;">${escapeHtml(m.name)}</span>
+          return `<div class="tm-row" style="padding:4px 0; border-top:1px solid rgba(56,68,94,0.10);"><span style="min-width:64px;">${escapeHtml(m.name)}</span>
             ${Object.keys(TM_ST).map(st => `<button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="${st}" class="${a && a.status === st ? 'on' : ''}">${TM_ST[st].slice(0, 1)}</button>`).join('')}
             <button type="button" data-act="admAtt" data-m="${escapeHtml(m.id)}" data-st="">비움</button></div>`;
         }).join('') + `<div class="tm-row" style="margin-top:12px;"><button type="button" data-act="editEvent">일정 수정</button><button type="button" data-act="delEvent">일정 삭제</button></div>`;
@@ -4271,7 +4350,7 @@
       const opts = po.options || [];
       const myVote = TM.me && TM.votes.find(v => v.id === TM.me.id);
       const showRes = !!myVote || po.closed || adminUser;
-      let h = `<div style="font-size:15px; font-weight:700; color:#fff;">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
+      let h = `<div style="font-size:15px; font-weight:700; color:var(--text-primary);">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
         <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
       if (!adminUser && (!myVote || TM.editVote) && !po.closed) {
         const prev = new Set((myVote && myVote.choices) || []);
