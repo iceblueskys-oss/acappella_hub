@@ -1023,7 +1023,6 @@
     #teamModal .modal h3::before { content: 'TEAM'; display: block; font-family: inherit; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; margin-bottom: 6px; }
     #teamCloseBtn { display: none; }
     #teamBackBtn { border: none; background: none; color: var(--navy); padding-left: 0; }
-    .tm-card { border: none; border-top: 2px solid var(--navy); border-radius: 0; background: transparent; padding: 14px 0 6px; }
     .tm-tabs { margin-bottom: 8px; }
     /* 악보 화면 헤더 */
     #backToLibBtn span { display: none; }
@@ -1039,7 +1038,38 @@
     #prevPage, #nextPage { min-width: 0; min-height: 0; width: 28px; height: 28px; padding: 0 !important; justify-content: center; }
     #drawingToolbar { top: calc(var(--safe-top) + 108px); }
     body.focus-mode #drawingToolbar { top: calc(var(--safe-top) + 8px); }
-  </style>
+      /* 일정·투표 내부 */
+    .tm-card { border: none; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; padding: 14px 0; margin: 0; }
+    .tm-card b { font-family: var(--serif); font-size: 17px; font-weight: 700; }
+    .tm-card small { font-size: 12.5px; margin-top: 4px; }
+    .tm-evrow { display: flex; align-items: center; gap: 16px; }
+    .tm-day { min-width: 46px; font-family: var(--serif); font-size: 36px; font-weight: 700; line-height: 1; text-align: center; color: var(--navy); }
+    .tm-day i { display: block; font-style: normal; font-family: inherit; font-size: 11px; font-weight: 500; color: var(--text-secondary); margin-top: 4px; letter-spacing: .04em; }
+    .tm-h { margin: 22px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--navy); border-top: 2px solid var(--navy); padding-top: 12px; }
+    .tm-evhead { display: flex; gap: 18px; align-items: center; padding-top: 14px; border-top: 2px solid var(--navy); }
+    .tm-evhead .tm-day { font-size: 52px; }
+    .tm-evt { font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.25; }
+    .tm-evsub { font-size: 13.5px; color: var(--text-secondary); margin-top: 4px; }
+    .tm-memo { font-size: 14px; line-height: 1.6; white-space: pre-wrap; margin: 14px 0 0; color: var(--navy); }
+    .tm-pills { display: flex; gap: 8px; margin: 8px 0 4px; }
+    .tm-pills button { flex: 1; height: 44px; border-radius: 22px; border: 1.5px solid var(--navy); background: transparent; color: var(--navy); font-size: 14px; font-weight: 500; padding: 0; }
+    .tm-pills button.on { background: var(--navy); color: #F2F5FA; font-weight: 700; }
+    .tm-sum { font-size: 13px; color: var(--text-secondary); margin: 14px 0 4px; }
+    .tm-sum b { color: var(--navy); }
+    .tm-names { font-size: 13.5px; line-height: 1.75; color: var(--navy); margin: 0 0 12px; }
+    .tm-names .t { display: block; font-size: 11.5px; font-weight: 700; color: var(--text-secondary); letter-spacing: .04em; margin-bottom: 2px; }
+    .tm-names.mute { color: var(--text-secondary); }
+    .tm-pt { font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.25; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .tm-opt { margin: 16px 0 0; }
+    .tm-opt .l { display: flex; justify-content: space-between; font-size: 14.5px; color: var(--navy); }
+    .tm-opt .l b { font-size: 13px; }
+    .tm-opt.mine .l span::after { content: ' · 내 선택'; font-weight: 700; }
+    .tm-bar { height: 6px; border-radius: 0; margin-top: 7px; background: rgba(56,68,94,0.10); }
+    .tm-bar i { background: #9AA0B2; }
+    .tm-opt.mine .tm-bar i { background: var(--navy); }
+    .tm-opt small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+    label.tm-card { padding: 14px 0; }
+</style>
 </head>
 <body>
 
@@ -4236,6 +4266,11 @@
       return '실패: ' + (c || (e && e.message) || '알 수 없는 오류') + (e && e.label ? ' (' + e.label + ')' : '');
     }
     function tmToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function tmDayHtml(ev) {
+      if (!ev.date) return '<div class="tm-day">-<i>미정</i></div>';
+      const d = new Date(ev.date + 'T00:00:00');
+      return `<div class="tm-day">${d.getDate()}<i>${d.getMonth() + 1}월 · ${TM_DAYS[d.getDay()]}</i></div>`;
+    }
     function tmDateLabel(ev) {
       if (!ev.date) return '날짜 미정';
       const d = new Date(ev.date + 'T00:00:00');
@@ -4316,7 +4351,7 @@
         const key = e => (e.date || '9999') + (e.time || '');
         const up = TM.events.filter(e => (e.date || '9999') >= today).sort((a, b) => key(a).localeCompare(key(b)));
         const past = TM.events.filter(e => (e.date || '9999') < today).sort((a, b) => key(b).localeCompare(key(a)));
-        const card = e => `<button type="button" class="tm-card" data-act="event" data-id="${escapeHtml(e.id)}"><b>${escapeHtml(e.title || '(제목 없음)')}</b><small>${escapeHtml(tmDateLabel(e))}${e.place ? ' · ' + escapeHtml(e.place) : ''}</small></button>`;
+        const card = e => `<button type="button" class="tm-card" data-act="event" data-id="${escapeHtml(e.id)}"><div class="tm-evrow">${tmDayHtml(e)}<div><b>${escapeHtml(e.title || '(제목 없음)')}</b><small>${escapeHtml(tmDateLabel(e))}${e.place ? ' · ' + escapeHtml(e.place) : ''}</small></div></div></button>`;
         return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newEvent">＋ 새 일정</button>' : '')
           + '<div class="tm-h">다가오는 일정</div>' + (up.map(card).join('') || '<div class="tm-h">예정된 일정이 없어요.</div>')
           + (past.length ? '<div class="tm-h">지난 일정</div>' + past.slice(0, 20).map(card).join('') : '');
@@ -4355,14 +4390,16 @@
       const by = st => TM.att.filter(a => a.status === st).map(a => a.id);
       const answered = new Set(TM.att.map(a => a.id));
       const none = TM.members.filter(m => !answered.has(m.id)).map(m => m.id);
-      const list = (st) => `<div class="tm-h">${TM_ST[st]} ${by(st).length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(by(st)).join(', ')) || '-'}</div>`;
-      let h = `<div style="font-size:15px; font-weight:700; color:var(--text-primary);">${escapeHtml(ev.title || '')}</div>
-        <div style="font-size:12.5px; color:var(--text-secondary); margin:4px 0;">${escapeHtml(tmDateLabel(ev))}${ev.place ? ' · ' + escapeHtml(ev.place) : ''}</div>
-        ${ev.memo ? `<div style="font-size:13px; line-height:1.5; white-space:pre-wrap; margin:6px 0;">${escapeHtml(ev.memo)}</div>` : ''}
-        ${adminUser ? '<div class="tm-h">관리자 모드: 아래 목록에서 단원별 출석을 수정해요.</div>' : `<div class="tm-h">내 출석 체크${mine ? ' · 현재: ' + TM_ST[mine.status] : ''}</div>
-        <div class="tm-row">${Object.keys(TM_ST).map(st => `<button type="button" data-act="att" data-st="${st}" class="${mine && mine.status === st ? 'on' : ''}">${TM_ST[st]}</button>`).join('')}</div>`}
-        ${list('yes')}${list('late')}${list('no')}
-        <div class="tm-h">미응답 ${none.length}명</div><div style="font-size:13px; line-height:1.6;">${escapeHtml(tmNames(none).join(', ')) || '-'}</div>`;
+      const L = { yes: '참석', late: '지각', no: '불참' };
+      const nm = (st) => by(st).length ? `<div class="tm-names"><span class="t">${L[st]} ${by(st).length}</span>${escapeHtml(tmNames(by(st)).join(', '))}</div>` : '';
+      let h = `<div class="tm-evhead">${tmDayHtml(ev)}<div><div class="tm-evt">${escapeHtml(ev.title || '')}</div>
+        <div class="tm-evsub">${escapeHtml(tmDateLabel(ev))}${ev.place ? ' · ' + escapeHtml(ev.place) : ''}</div></div></div>
+        ${ev.memo ? `<div class="tm-memo">${escapeHtml(ev.memo)}</div>` : ''}
+        ${adminUser ? '<div class="tm-sum">관리자 모드: 아래 목록에서 단원별 출석을 수정해요.</div>' : `<div class="tm-h" style="margin-top:20px;">내 출석${mine ? ' · 현재 ' + L[mine.status] : ''}</div>
+        <div class="tm-pills">${Object.keys(L).map(st => `<button type="button" data-act="att" data-st="${st}" class="${mine && mine.status === st ? 'on' : ''}">${L[st]}</button>`).join('')}</div>`}
+        <div class="tm-sum">참석 <b>${by('yes').length}</b> · 지각 <b>${by('late').length}</b> · 불참 <b>${by('no').length}</b> · 미응답 <b>${none.length}</b></div>
+        ${nm('yes')}${nm('late')}${nm('no')}
+        ${none.length ? `<div class="tm-names mute"><span class="t">미응답 ${none.length}</span>${escapeHtml(tmNames(none).join(', '))}</div>` : ''}`;
       if (adminUser) {
         h += '<div class="tm-h">관리자: 단원별 출석 수정</div>' + TM.members.map(m => {
           const a = TM.att.find(x => x.id === m.id);
@@ -4403,8 +4440,8 @@
       const opts = po.options || [];
       const myVote = TM.me && TM.votes.find(v => v.id === TM.me.id);
       const showRes = !!myVote || po.closed || adminUser;
-      let h = `<div style="font-size:15px; font-weight:700; color:var(--text-primary);">${escapeHtml(po.title || '')}<span class="tm-badge ${po.closed ? 'off' : ''}">${po.closed ? '마감' : '진행 중'}</span></div>
-        <div style="font-size:11.5px; color:var(--text-secondary); margin:4px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
+      let h = `<div style="border-top:2px solid var(--navy); padding-top:14px;"><div class="tm-pt"><span>${escapeHtml(po.title || '')}</span><span class="tm-badge ${po.closed ? 'off' : ''}" style="margin:0;">${po.closed ? '마감' : '진행 중'}</span></div></div>
+        <div style="font-size:12px; color:var(--text-secondary); margin:8px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
       if (!adminUser && (!myVote || TM.editVote) && !po.closed) {
         const prev = new Set((myVote && myVote.choices) || []);
         h += (myVote ? '<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">내 표를 바꾸는 중이에요. 새로 고르고 저장해주세요.</div>' : '')
@@ -4416,11 +4453,12 @@
       }
       if (showRes) {
         const total = TM.votes.length;
-        h += `<div class="tm-h">결과 · ${total}/${TM.members.length || '?'}명 참여</div>` + opts.map((o, i) => {
+        h += `<div class="tm-sum" style="margin-top:20px;">결과 · <b>${total}</b>/${TM.members.length || '?'}명 참여</div>` + opts.map((o, i) => {
           const vs = TM.votes.filter(v => (v.choices || []).includes(i));
           const pct = total ? Math.round(vs.length / total * 100) : 0;
           const who = (!po.anon || adminUser) && vs.length ? `<small>${escapeHtml(vs.map(v => v.name).join(', '))}</small>` : '';
-          return `<div style="margin:8px 0;"><div style="display:flex; justify-content:space-between; font-size:13px;"><span>${escapeHtml(o)}</span><b>${vs.length}표 (${pct}%)</b></div><div class="tm-bar"><i style="width:${pct}%"></i></div>${who}</div>`;
+          const mineSel = myVote && (myVote.choices || []).includes(i);
+          return `<div class="tm-opt${mineSel ? ' mine' : ''}"><div class="l"><span>${escapeHtml(o)}</span><b>${vs.length}표 ${pct}%</b></div><div class="tm-bar"><i style="width:${pct}%"></i></div>${who}</div>`;
         }).join('');
         if (adminUser) {
           const voted = new Set(TM.votes.map(v => v.id));
