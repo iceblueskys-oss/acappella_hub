@@ -1020,7 +1020,7 @@
     #teamModal { background: #F2F5FA; backdrop-filter: none; -webkit-backdrop-filter: none; align-items: stretch; justify-content: stretch; padding: 0; }
     #teamModal .modal { width: 100%; max-width: none; height: 100%; max-height: none !important; border: none; border-radius: 0; box-shadow: none; background: #F2F5FA; padding: calc(var(--safe-top) + 20px) 24px calc(96px + env(safe-area-inset-bottom, 0px)); }
     #teamModal .modal h3 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; font-weight: 700; }
-    #teamModal .modal h3::before { content: 'TEAM'; display: block; font-family: inherit; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; margin-bottom: 6px; }
+    #teamModal .modal h3::before { content: attr(data-eb); display: block; font-family: inherit; font-size: 11.5px; letter-spacing: .2em; font-weight: 700; margin-bottom: 6px; }
     #teamCloseBtn { display: none; }
     #teamBackBtn { border: none; background: none; color: var(--navy); padding-left: 0; }
     .tm-tabs { margin-bottom: 8px; }
@@ -1069,6 +1069,49 @@
     .tm-opt.mine .tm-bar i { background: var(--navy); }
     .tm-opt small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
     label.tm-card { padding: 14px 0; }
+    /* 투표 */
+    .tm-pcard { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--border-subtle); border-radius: 18px; padding: 16px 18px 18px; margin: 0 0 12px; box-shadow: 0 6px 18px rgba(56,68,94,0.07); color: var(--navy); }
+    .tm-pc-top { display: flex; justify-content: space-between; align-items: center; }
+    .tm-pc-st { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--gold-ink); background: rgba(201,162,39,0.16); padding: 3px 10px; border-radius: 10px; }
+    .tm-pcard.closed .tm-pc-st { color: var(--text-secondary); background: rgba(56,68,94,0.08); }
+    .tm-pc-go { font-size: 24px; line-height: 1; color: var(--text-secondary); }
+    .tm-pc-t { font-family: var(--serif); font-size: 21px; font-weight: 700; margin: 12px 0 4px; line-height: 1.3; }
+    .tm-pc-m { font-size: 12.5px; color: var(--text-secondary); }
+    .tm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+    .tm-chips span { font-size: 11.5px; color: var(--text-secondary); border: 1px solid var(--border-subtle); background: #fff; padding: 3px 10px; border-radius: 12px; }
+    .tm-choice { display: flex; align-items: center; gap: 14px; background: #fff; border: 1.5px solid var(--border-subtle); border-radius: 16px; padding: 17px 18px; margin: 0 0 10px; font-size: 16px; font-weight: 500; color: var(--navy); }
+    .tm-choice input { width: 22px; height: 22px; margin: 0; accent-color: #38445E; flex-shrink: 0; }
+    .tm-choice:has(input:checked) { border-color: var(--navy); background: rgba(56,68,94,0.06); font-weight: 700; box-shadow: inset 0 0 0 1px var(--navy); }
+    .tm-cta { display: block; width: 100%; height: 52px; border-radius: 26px; border: none; background: var(--navy); color: #F2F5FA; font-size: 16px; font-weight: 700; margin-top: 8px; padding: 0; }
+    .tm-ghost { height: 36px; padding: 0 16px; border-radius: 18px; border: 1.5px solid var(--navy); background: transparent; color: var(--navy); font-size: 13px; font-weight: 700; }
+    .tm-row .tm-cta { flex: 1; margin-top: 0; }
+    .tm-done { display: flex; align-items: center; gap: 12px; background: var(--navy); color: #F2F5FA; border-radius: 16px; padding: 14px 16px; margin: 0 0 6px; }
+    .tm-done .ck { width: 30px; height: 30px; border-radius: 50%; background: var(--text-gold); color: var(--navy); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+    .tm-done > div { flex: 1; min-width: 0; }
+    .tm-done b { display: block; font-size: 15px; }
+    .tm-done small { display: block; font-size: 12.5px; color: #C3C9D8; margin-top: 2px; }
+    .tm-done .tm-ghost { border-color: rgba(255,255,255,0.5); color: #F2F5FA; }
+    .tm-part { margin: 22px 0 12px; }
+    .tm-part > div:first-child b { font-family: var(--serif); font-size: 30px; color: var(--navy); }
+    .tm-part > div:first-child span { font-size: 14px; color: var(--text-secondary); margin-left: 4px; }
+    .tm-part-bar { height: 4px; background: rgba(56,68,94,0.10); margin-top: 6px; border-radius: 2px; overflow: hidden; }
+    .tm-part-bar i { display: block; height: 100%; background: var(--text-gold); }
+    .tm-res { background: #fff; border: 1px solid var(--border-subtle); border-radius: 18px; padding: 16px 18px; margin: 0 0 12px; }
+    .tm-res.lead { background: var(--navy); border-color: var(--navy); color: #F2F5FA; box-shadow: 0 10px 24px rgba(56,68,94,0.28); }
+    .tm-res-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .tm-res-n { font-size: 16px; font-weight: 700; }
+    .tm-res-n em { font-style: normal; font-size: 10.5px; font-weight: 700; margin-left: 8px; padding: 2px 8px; border-radius: 9px; background: rgba(201,162,39,0.2); color: var(--gold-ink); vertical-align: middle; }
+    .tm-res.lead .tm-res-n em { background: var(--text-gold); color: var(--navy); }
+    .tm-res-p { font-family: var(--serif); font-size: 34px; font-weight: 700; line-height: 1; }
+    .tm-res-p u { text-decoration: none; font-size: 16px; margin-left: 1px; }
+    .tm-res-bar { height: 10px; border-radius: 5px; background: rgba(56,68,94,0.10); margin: 12px 0 8px; overflow: hidden; }
+    .tm-res.lead .tm-res-bar { background: rgba(255,255,255,0.18); }
+    .tm-res-bar i { display: block; height: 100%; border-radius: 5px; background: #9AA0B2; }
+    .tm-res.lead .tm-res-bar i { background: var(--text-gold); }
+    .tm-res-c { font-size: 12.5px; color: var(--text-secondary); }
+    .tm-res.lead .tm-res-c { color: #C3C9D8; }
+    .tm-res small { display: block; font-size: 12.5px; margin-top: 6px; color: var(--text-secondary); line-height: 1.5; }
+    .tm-res.lead small { color: #C3C9D8; }
 </style>
 </head>
 <body>
@@ -1264,7 +1307,7 @@
 
   <div class="modal-backdrop" id="teamModal">
     <div class="modal" style="max-height:88vh; display:flex; flex-direction:column;">
-      <h3>일정 · 투표</h3>
+      <h3 id="teamTitle" data-eb="TEAM">일정 · 투표</h3>
       <div id="teamMe" style="font-size:12.5px; margin:-4px 0 2px;"></div>
       <div id="teamBody" style="overflow:auto; flex:1; min-height:0; -webkit-overflow-scrolling:touch;"></div>
       <div style="display:flex; justify-content:space-between; margin-top:8px;">
@@ -4336,6 +4379,8 @@
       tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">🔓 관리자</span>'
         : (TM.me ? `👤 <b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
+      { const T = { events: ['일정', 'SCHEDULE'], polls: ['투표', 'VOTE'], members: ['단원 관리', 'MEMBERS'] }[TM.tab] || ['일정 · 투표', 'TEAM'];
+        const th = tmEl('teamTitle'); th.textContent = T[0]; th.dataset.eb = T[1]; }
       if (TM.loading) { body.innerHTML = '<div class="tm-h">불러오는 중…</div>'; return; }
       if (TM.err) { body.innerHTML = `<div style="color:#C0392B; font-size:12.5px; line-height:1.5; padding:8px 0;">${escapeHtml(TM.err)}</div><button type="button" data-act="reload">다시 시도</button>`; return; }
       if (!adminUser && TM.gate !== 'ready') { body.innerHTML = tmGateHtml(); return; }
@@ -4357,7 +4402,7 @@
           + (past.length ? '<div class="tm-h">지난 일정</div>' + past.slice(0, 20).map(card).join('') : '');
       }
       if (TM.tab === 'polls') {
-        const card = p => `<button type="button" class="tm-card" data-act="poll" data-id="${escapeHtml(p.id)}"><b>${escapeHtml(p.title || '(제목 없음)')}</b><span class="tm-badge ${p.closed ? 'off' : ''}">${p.closed ? '마감' : '진행 중'}</span><small>${(p.options || []).length}개 항목${p.multi ? ' · 복수 선택' : ''}${p.anon ? ' · 익명' : ''}</small></button>`;
+        const card = p => `<button type="button" class="tm-pcard${p.closed ? ' closed' : ''}" data-act="poll" data-id="${escapeHtml(p.id)}"><div class="tm-pc-top"><span class="tm-pc-st">${p.closed ? '마감' : '진행 중'}</span><span class="tm-pc-go">›</span></div><div class="tm-pc-t">${escapeHtml(p.title || '(제목 없음)')}</div><div class="tm-pc-m">${(p.options || []).length}개 항목${p.multi ? ' · 복수 선택' : ' · 한 가지 선택'}${p.anon ? ' · 익명' : ' · 기명'}</div></button>`;
         return tabs + (adminUser ? '<button type="button" class="btn-gold" data-act="newPoll">＋ 새 투표</button>' : '')
           + (TM.polls.map(card).join('') || '<div class="tm-h">투표가 없어요.</div>');
       }
@@ -4441,24 +4486,27 @@
       const myVote = TM.me && TM.votes.find(v => v.id === TM.me.id);
       const showRes = !!myVote || po.closed || adminUser;
       let h = `<div style="border-top:2px solid var(--navy); padding-top:14px;"><div class="tm-pt"><span>${escapeHtml(po.title || '')}</span><span class="tm-badge ${po.closed ? 'off' : ''}" style="margin:0;">${po.closed ? '마감' : '진행 중'}</span></div></div>
-        <div style="font-size:12px; color:var(--text-secondary); margin:8px 0 8px;">${po.multi ? '복수 선택 가능' : '한 가지만 선택'} · ${po.anon ? '익명 투표' : '기명 투표'} · 1인 1표 (마감 전까지 내 표는 바꿀 수 있어요)</div>`;
+        <div class="tm-chips"><span>${po.multi ? '복수 선택' : '한 가지만'}</span><span>${po.anon ? '익명' : '기명'}</span><span>1인 1표</span><span>마감 전 변경 가능</span></div>`;
       if (!adminUser && (!myVote || TM.editVote) && !po.closed) {
         const prev = new Set((myVote && myVote.choices) || []);
-        h += (myVote ? '<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">내 표를 바꾸는 중이에요. 새로 고르고 저장해주세요.</div>' : '')
-          + opts.map((o, i) => `<label class="tm-card" style="display:flex; gap:8px; align-items:center;"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" ${prev.has(i) ? 'checked' : ''} style="width:18px; height:18px;" /> <span>${escapeHtml(o)}</span></label>`).join('')
-          + (myVote ? '<div class="tm-row"><button type="button" class="btn-gold" data-act="vote">저장</button><button type="button" data-act="cancelEditVote">취소</button></div>' : '<button type="button" class="btn-gold" data-act="vote">🗳️ 투표하기</button>');
+        h += (myVote ? '<div class="tm-sum" style="margin:6px 0 10px;">내 표를 바꾸는 중이에요. 새로 고르고 저장해주세요.</div>' : '')
+          + opts.map((o, i) => `<label class="tm-choice"><input type="${po.multi ? 'checkbox' : 'radio'}" name="tmChoice" value="${i}" ${prev.has(i) ? 'checked' : ''} /><span>${escapeHtml(o)}</span></label>`).join('')
+          + (myVote ? '<div class="tm-row" style="margin-top:12px;"><button type="button" class="tm-cta" data-act="vote">저장</button><button type="button" class="tm-ghost" data-act="cancelEditVote">취소</button></div>' : '<button type="button" class="tm-cta" data-act="vote">투표하기</button>');
       } else if (myVote) {
-        h += `<div style="font-size:12.5px; color:var(--text-gold); margin-bottom:6px;">✔ 투표 완료 — 내 선택: ${escapeHtml((myVote.choices || []).map(i => opts[i]).join(', '))}</div>`
-          + (po.closed ? '' : '<button type="button" data-act="editVote">✏️ 내 표 바꾸기</button>');
+        h += `<div class="tm-done"><span class="ck">✓</span><div><b>투표 완료</b><small>내 선택 · ${escapeHtml((myVote.choices || []).map(i => opts[i]).join(', '))}</small></div>${po.closed ? '' : '<button type="button" class="tm-ghost" data-act="editVote">바꾸기</button>'}</div>`;
       }
       if (showRes) {
         const total = TM.votes.length;
-        h += `<div class="tm-sum" style="margin-top:20px;">결과 · <b>${total}</b>/${TM.members.length || '?'}명 참여</div>` + opts.map((o, i) => {
+        const maxv = Math.max(0, ...opts.map((o, i) => TM.votes.filter(v => (v.choices || []).includes(i)).length));
+        const pp = total && TM.members.length ? Math.round(total / TM.members.length * 100) : 0;
+        h += `<div class="tm-part"><div><b>${total}</b><span>/${TM.members.length || '?'}명 참여</span></div><div class="tm-part-bar"><i style="width:${pp}%"></i></div></div>`
+          + opts.map((o, i) => {
           const vs = TM.votes.filter(v => (v.choices || []).includes(i));
           const pct = total ? Math.round(vs.length / total * 100) : 0;
           const who = (!po.anon || adminUser) && vs.length ? `<small>${escapeHtml(vs.map(v => v.name).join(', '))}</small>` : '';
           const mineSel = myVote && (myVote.choices || []).includes(i);
-          return `<div class="tm-opt${mineSel ? ' mine' : ''}"><div class="l"><span>${escapeHtml(o)}</span><b>${vs.length}표 ${pct}%</b></div><div class="tm-bar"><i style="width:${pct}%"></i></div>${who}</div>`;
+          const lead = maxv > 0 && vs.length === maxv;
+          return `<div class="tm-res${lead ? ' lead' : ''}"><div class="tm-res-top"><div class="tm-res-n">${escapeHtml(o)}${mineSel ? '<em>내 선택</em>' : ''}</div><div class="tm-res-p">${pct}<u>%</u></div></div><div class="tm-res-bar"><i style="width:${pct}%"></i></div><div class="tm-res-c">${vs.length}표${lead ? ' · 1위' : ''}</div>${who}</div>`;
         }).join('');
         if (adminUser) {
           const voted = new Set(TM.votes.map(v => v.id));
