@@ -4418,7 +4418,7 @@
     // ===== 📅 일정 · 🗳️ 투표 · 출석 =====
     // 컬렉션: members(단원 명단, 관리자만 쓰기) / team_pass(입장코드 통과 기기) / claimed·claims(이름↔기기 연결) /
     //        polls/{id}/votes/{memberId} (문서 ID = 단원 ID → 1인 1표) / events/{id}/attendance/{memberId}
-    const TM = { members: [], claimed: {}, polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, gate: 'code', msg: '', curCode: null, editVote: false, loading: false, err: '' };
+    const TM = { members: [], claimed: {}, polls: [], events: [], view: 'list', tab: 'events', cur: null, votes: [], att: [], me: null, gate: 'code', msg: '', curCode: null, editVote: false, loading: false, err: '', xfer: null, rcOpen: false };
     const TM_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
     const tmEl = id => document.getElementById(id);
     const tmWait = (pr, ms = 15000) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('시간 초과')), ms))]);
@@ -4483,10 +4483,21 @@
     }
     function tmGateHtml() {
       if (TM.gate === 'name') {
+        const rcMsg = `<div style="color:#C0392B; font-size:12px; min-height:16px;">${escapeHtml(TM.msg || '')}</div>`;
+        if (TM.xfer) {
+          const xm = TM.members.find(m => m.id === TM.xfer);
+          return `<div class="tm-h">기기 옮기기</div>
+            <div style="font-size:12.5px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;"><b>${escapeHtml(xm ? xm.name : '')}</b>님이 맞다면, 처음 연결할 때 정한 <b>기기 변경 코드</b>를 입력하세요. 이 기기로 옮겨지고 이전 기기는 연결이 풀려요.</div>
+            <input id="tmXferCode" class="tm-in" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="기기 변경 코드" />${rcMsg}
+            <button type="button" class="btn-gold" data-act="xferGo">이 기기로 옮기기</button>
+            <button type="button" class="tm-add" style="margin-top:8px;" data-act="xferCancel">취소</button>
+            <div style="font-size:11.5px; color:var(--text-secondary); margin-top:8px;">코드를 잊었다면 관리자에게 연결 해제를 요청하세요.</div>`;
+        }
         return `<div class="tm-h">내 이름을 선택하세요</div>
-          <div style="font-size:12px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">한 번 고르면 이 기기가 그 이름으로 고정돼요. 다른 사람 이름을 고르지 마세요. (기기를 바꾸면 관리자에게 연결 해제를 요청하세요)</div>`
+          <div style="font-size:12px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">이름을 처음 연결한다면 먼저 아래에 <b>기기 변경 코드</b>(6자 이상)를 정하세요. 나중에 기기를 바꿀 때 이 코드가 필요해요. 다른 사람 이름을 고르지 마세요.</div>
+          <input id="tmClaimRc" class="tm-in" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="기기 변경 코드 정하기 (6자 이상)" />${rcMsg}`
           + (TM.members.map(m => TM.claimed[m.id]
-            ? `<div class="tm-card" style="opacity:.45;">${escapeHtml(m.name)}<small>이미 연결됨</small></div>`
+            ? `<button type="button" class="tm-card" data-act="xferAsk" data-id="${escapeHtml(m.id)}" style="opacity:.8;"><b>${escapeHtml(m.name)}</b><small>이미 연결됨 · 기기를 바꿨다면 눌러서 옮기기</small></button>`
             : `<button type="button" class="tm-card" data-act="claim" data-id="${escapeHtml(m.id)}"><b>${escapeHtml(m.name)}</b></button>`).join('')
             || '<div class="tm-h">등록된 단원이 없어요. 관리자에게 문의하세요.</div>');
       }
@@ -4530,7 +4541,15 @@
       // 아이폰 사파리에서 내용이 바뀐 뒤 화면이 비어 보이는 현상을 막기 위해, 그린 직후 한 번 더 다시 그리게 합니다.
       requestAnimationFrame(() => { body.style.transform = 'translateZ(0)'; requestAnimationFrame(() => { body.style.transform = ''; }); });
     }
-    function tmListHtml() {
+    function tmRcHtml() {
+      if (adminUser || !TM.me) return '';
+      if (TM.rcOpen) return `<div class="tm-h">기기 변경 코드</div>
+        <div style="font-size:12px; color:var(--text-secondary); line-height:1.5; margin-bottom:6px;">기기를 바꿀 때 필요한 나만의 코드예요(6자 이상). 이미 정했다면 새 코드로 바뀌어요.</div>
+        <div class="tm-row"><input id="tmRcSet" class="tm-in" style="flex:1; margin:0;" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="새 기기 변경 코드" /><button type="button" class="btn-gold" data-act="rcSave">저장</button><button type="button" data-act="rcToggle">취소</button></div>`;
+      return `<button type="button" class="tm-add" style="margin-top:14px;" data-act="rcToggle"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>기기 변경 코드 설정·변경</button>`;
+    }
+    function tmListHtml() { return tmListHtml0() + (TM.tab === 'members' ? '' : tmRcHtml()); }
+    function tmListHtml0() {
       const tabs = (!adminUser || isLimitedAdmin() || TM.tab === 'members') ? '' : `<div class="tm-tabs">
         ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">단원 관리 <span>›</span></button>` : ''}</div>`;
       if (TM.tab === 'events') {
@@ -4689,18 +4708,50 @@
         }
         else if (act === 'claim') {
           const m = TM.members.find(x => x.id === d.id); if (!m) return;
-          if (!confirm(`${m.name}님이 맞나요?\n한 번 연결하면 이 기기가 ${m.name}님으로 고정돼요. (기기를 바꾸면 관리자가 해제해줘야 해요)`)) return;
+          const rc = tmVal('tmClaimRc');
+          if (rc.length < 6) { TM.msg = '먼저 위 칸에 기기 변경 코드를 6자 이상으로 정해주세요.'; teamRender(); return; }
+          TM.msg = '';
+          if (!confirm(`${m.name}님이 맞나요?\n이 기기가 ${m.name}님으로 연결돼요. 기기를 바꿀 때는 방금 정한 기기 변경 코드가 필요해요.`)) return;
           const u = memberAuth.currentUser; if (!u) { showToast('로그인 상태가 풀렸어요. 입장코드부터 다시 해주세요.', 4000); await tmLoad(); return; }
           const b = memberDb.batch();
           b.set(memberDb.collection('claimed').doc(m.id), { uid: u.uid, at: Date.now() });
           b.set(memberDb.collection('claims').doc(u.uid), { memberId: m.id, name: m.name, at: Date.now() });
+          b.set(memberDb.collection('recovery').doc(m.id), { code: rc, at: Date.now() });
           try { await tmWait(b.commit()); }
           catch (e) {
-            if (e && e.code === 'permission-denied') { showToast('이미 다른 기기에 연결된 이름이에요. 본인이 맞다면 관리자에게 연결 해제를 요청하세요.', 6000); await tmLoad(); return; }
+            if (e && e.code === 'permission-denied') { showToast('이미 다른 기기에 연결된 이름이에요. 본인이 맞다면 그 이름을 눌러 기기 변경 코드로 옮기거나 관리자에게 요청하세요.', 6000); await tmLoad(); return; }
             throw e;
           }
           showToast(`${m.name}님으로 연결됐어요`, 2500);
           await tmLoad();
+        }
+        else if (act === 'xferAsk') { TM.xfer = d.id; TM.msg = ''; teamRender(); }
+        else if (act === 'xferCancel') { TM.xfer = null; TM.msg = ''; teamRender(); }
+        else if (act === 'xferGo') {
+          const mid = TM.xfer, rc = tmVal('tmXferCode'), oldUid = TM.claimed[mid];
+          const m = TM.members.find(x => x.id === mid); if (!m || !oldUid) { TM.xfer = null; await tmLoad(); return; }
+          if (!rc) { TM.msg = '기기 변경 코드를 입력해주세요.'; teamRender(); return; }
+          const u = memberAuth.currentUser; if (!u) { showToast('로그인 상태가 풀렸어요. 입장코드부터 다시 해주세요.', 4000); await tmLoad(); return; }
+          const b = memberDb.batch();
+          b.update(memberDb.collection('claimed').doc(mid), { uid: u.uid, at: Date.now() });
+          b.set(memberDb.collection('claims').doc(u.uid), { memberId: mid, name: m.name, at: Date.now(), rc });
+          b.delete(memberDb.collection('claims').doc(oldUid));
+          try { await tmWait(b.commit()); }
+          catch (e) {
+            if (e && e.code === 'permission-denied') { TM.msg = '코드가 달라요. (코드를 정해두지 않았다면 관리자에게 연결 해제를 요청하세요)'; teamRender(); return; }
+            throw e;
+          }
+          TM.xfer = null; TM.msg = '';
+          showToast(`${m.name}님 기기가 옮겨졌어요`, 2500);
+          await tmLoad();
+        }
+        else if (act === 'rcToggle') { TM.rcOpen = !TM.rcOpen; teamRender(); }
+        else if (act === 'rcSave') {
+          const rc = tmVal('tmRcSet');
+          if (rc.length < 6) { showToast('코드는 6자 이상으로 정해주세요.', 3000); return; }
+          if (!TM.me) return;
+          await tmWait(memberDb.collection('recovery').doc(TM.me.id).set({ code: rc, at: Date.now() }));
+          TM.rcOpen = false; showToast('기기 변경 코드가 저장됐어요', 2500); teamRender();
         }
         else if (act === 'tab') {
           if (d.t === 'members' && isLimitedAdmin()) return;
@@ -4724,6 +4775,7 @@
           b.delete(firestoreDb.collection('claimed').doc(d.id));
           b.delete(firestoreDb.collection('claims').doc(uid));
           b.delete(firestoreDb.collection('team_pass').doc(uid));
+          b.delete(firestoreDb.collection('recovery').doc(d.id));
           await tmWait(b.commit());
           showToast('연결이 해제됐어요', 2000); await tmLoad(); TM.tab = 'members'; teamRender();
         }
@@ -4796,6 +4848,7 @@
           b.delete(firestoreDb.collection('members').doc(d.id));
           const uid = TM.claimed[d.id];
           if (uid) { b.delete(firestoreDb.collection('claimed').doc(d.id)); b.delete(firestoreDb.collection('claims').doc(uid)); b.delete(firestoreDb.collection('team_pass').doc(uid)); }
+          b.delete(firestoreDb.collection('recovery').doc(d.id));
           await tmWait(b.commit());
           await tmLoad(); TM.tab = 'members'; teamRender();
         }
