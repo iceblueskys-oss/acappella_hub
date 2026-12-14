@@ -6,7 +6,7 @@
 // Google Drive/Firestore/YouTube 같은 API 요청은 항상 네트워크로 그대로 흘려보낸다(가로채지 않음).
 //
 // 버전을 올리면(CACHE_VERSION 변경) 구 캐시는 activate 시점에 자동 정리된다.
-const CACHE_VERSION = 'v36';
+const CACHE_VERSION = 'v37';
 const SHELL_CACHE = `acappella-shell-${CACHE_VERSION}`;
 const VENDOR_CACHE = `acappella-vendor-${CACHE_VERSION}`;
 
@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   //    오프라인일 때만 캐시로 폴백한다. (구버전에 영구히 갇히는 것 방지)
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           const clone = res.clone();
           caches.open(SHELL_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
