@@ -1827,9 +1827,12 @@
     const ADMIN_EMAIL_DEFAULT = 'admin@acappella-hub.app';
     let adminEmail = ADMIN_EMAIL_DEFAULT;
     let adminUser = null;
+    // 일정·투표만 관리할 수 있는 제한 관리자 계정 (Firestore 규칙의 isTeamAdmin 목록과 같아야 함)
+    const LIMITED_ADMIN_EMAILS = ['admin2@acappella-hub.app'];
+    const isLimitedAdmin = () => !!(adminUser && LIMITED_ADMIN_EMAILS.includes(String(adminUser.email || '').toLowerCase()));
     function updateAdminUI() {
       const lb = document.getElementById('menuAdminLabel');
-      if (lb) lb.textContent = adminUser ? '관리자 모드 켜짐' : '관리자 모드 켜기';
+      if (lb) lb.textContent = adminUser ? (isLimitedAdmin() ? '일정·투표 관리자 켜짐' : '관리자 모드 켜짐') : '관리자 모드 켜기';
       const ld = document.getElementById('menuAdminDesc');
       if (ld) ld.textContent = adminUser ? '누르면 잠금' : '클라우드 저장용';
       const tm = document.getElementById('teamModal');
@@ -4497,7 +4500,7 @@
     function tmNames(ids) { return ids.map(id => (TM.members.find(m => m.id === id) || {}).name).filter(Boolean); }
     function teamRender() {
       const body = tmEl('teamBody'), back = tmEl('teamBackBtn');
-      tmEl('teamMe').innerHTML = adminUser ? '<span class="tm-badge" style="margin-left:0;">관리자</span>'
+      tmEl('teamMe').innerHTML = adminUser ? `<span class="tm-badge" style="margin-left:0;">${isLimitedAdmin() ? '일정·투표 관리자' : '관리자'}</span>`
         : (TM.me ? `<b>${escapeHtml(TM.me.name)}</b> <span class="tm-badge">이 기기에 연결됨</span>` : '');
       back.style.visibility = TM.view === 'list' ? 'hidden' : 'visible';
       { const T = { events: ['일정', 'SCHEDULE'], polls: ['투표', 'VOTE'], members: ['단원 관리', 'MEMBERS'] }[TM.tab] || ['일정 · 투표', 'TEAM'];
@@ -4528,7 +4531,7 @@
       requestAnimationFrame(() => { body.style.transform = 'translateZ(0)'; requestAnimationFrame(() => { body.style.transform = ''; }); });
     }
     function tmListHtml() {
-      const tabs = (!adminUser || TM.tab === 'members') ? '' : `<div class="tm-tabs">
+      const tabs = (!adminUser || isLimitedAdmin() || TM.tab === 'members') ? '' : `<div class="tm-tabs">
         ${adminUser ? `<button type="button" data-act="tab" data-t="members" class="${TM.tab === 'members' ? 'on' : ''}">단원 관리 <span>›</span></button>` : ''}</div>`;
       if (TM.tab === 'events') {
         const today = tmToday();
@@ -4700,8 +4703,9 @@
           await tmLoad();
         }
         else if (act === 'tab') {
+          if (d.t === 'members' && isLimitedAdmin()) return;
           TM.tab = d.t; teamRender();
-          if (d.t === 'members' && adminUser) {
+          if (d.t === 'members' && adminUser && !isLimitedAdmin()) {
             try { const sn = await tmWait(firestoreDb.collection('config').doc('team').get()); TM.curCode = sn.exists ? (sn.data().code || '') : ''; } catch (e) { TM.curCode = ''; }
             teamRender();
           }
