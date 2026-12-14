@@ -4496,8 +4496,21 @@
       if (TM.err) { body.innerHTML = `<div class="tm-err"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><path d="M4 4l16 16"/></svg><b>연결이 불안정해요</b><p>${escapeHtml(TM.err)}</p><button type="button" class="tm-cta" data-act="reload">다시 시도</button></div>`; return; }
       if (!adminUser && TM.gate !== 'ready') { body.innerHTML = tmGateHtml(); return; }
       const v = TM.view;
-      body.innerHTML = v === 'list' ? tmListHtml() : v === 'event' ? tmEventHtml() : v === 'poll' ? tmPollHtml()
-        : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
+      let html = '';
+      try {
+        html = v === 'list' ? tmListHtml() : v === 'event' ? tmEventHtml() : v === 'poll' ? tmPollHtml()
+          : v === 'eventForm' ? tmEventFormHtml() : v === 'pollForm' ? tmPollFormHtml() : '';
+      } catch (e) {
+        html = `<div class="tm-err"><b>화면을 그리지 못했어요</b><p>${escapeHtml(String((e && e.message) || e))}</p><button type="button" class="tm-cta" data-act="reload">다시 불러오기</button></div>`;
+      }
+      body.innerHTML = html;
+      // 화면(목록/상세)이 바뀌면 맨 위로 돌리고 다시 그립니다. (아이폰에서 긴 화면 → 짧은 화면으로 바뀔 때 빈 화면으로 남는 현상 방지)
+      const rk = v + ':' + (TM.cur || '') + ':' + TM.tab;
+      if (TM._rk !== rk) {
+        TM._rk = rk;
+        body.scrollTop = 0;
+        body.style.overflow = 'hidden'; void body.offsetHeight; body.style.overflow = 'auto';
+      }
     }
     function tmListHtml() {
       const tabs = (!adminUser || TM.tab === 'members') ? '' : `<div class="tm-tabs">
@@ -4530,13 +4543,13 @@
           ${TM.claimed[m.id] ? `<button type="button" data-act="release" data-id="${escapeHtml(m.id)}">연결 해제</button>` : ''}
           <button type="button" data-act="delMember" data-id="${escapeHtml(m.id)}">삭제</button></div>`).join('');
     }
-    const tmBack = () => { TM.view = 'list'; TM.cur = null; teamRender(); };
+    const tmBack = () => { TM.view = 'list'; TM.cur = null; TM.err = ''; TM.loading = false; teamRender(); };
     // ---- 일정 / 출석 ----
     const TM_ST = { yes: '참석', late: '지각', no: '불참' };
     async function tmOpenEvent(id) {
       TM.cur = id; TM.view = 'event'; TM.att = []; TM.loading = true; teamRender();
-      try { TM.att = (await tmWait(tmCol('events').doc(id).collection('attendance').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
-      catch (e) { TM.err = tmErr(e); }
+      try { const att = (await tmWait(tmCol('events').doc(id).collection('attendance').get())).docs.map(d => ({ id: d.id, ...d.data() })); if (TM.cur !== id) return; TM.att = att; TM.err = ''; }
+      catch (e) { if (TM.cur !== id) return; TM.err = tmErr(e); }
       TM.loading = false; teamRender();
     }
     function tmEventHtml() {
@@ -4586,8 +4599,8 @@
     // ---- 투표 ----
     async function tmOpenPoll(id) {
       TM.cur = id; TM.view = 'poll'; TM.editVote = false; TM.votes = []; TM.loading = true; teamRender();
-      try { TM.votes = (await tmWait(tmCol('polls').doc(id).collection('votes').get())).docs.map(d => ({ id: d.id, ...d.data() })); TM.err = ''; }
-      catch (e) { TM.err = tmErr(e); }
+      try { const vt = (await tmWait(tmCol('polls').doc(id).collection('votes').get())).docs.map(d => ({ id: d.id, ...d.data() })); if (TM.cur !== id) return; TM.votes = vt; TM.err = ''; }
+      catch (e) { if (TM.cur !== id) return; TM.err = tmErr(e); }
       TM.loading = false; teamRender();
     }
     function tmPollHtml() {
