@@ -6,7 +6,7 @@
 // Google Drive/Firestore/YouTube 같은 API 요청은 항상 네트워크로 그대로 흘려보낸다(가로채지 않음).
 //
 // 버전을 올리면(CACHE_VERSION 변경) 구 캐시는 activate 시점에 자동 정리된다.
-const CACHE_VERSION = 'v41';
+const CACHE_VERSION = 'v42';
 const SHELL_CACHE = `acappella-shell-${CACHE_VERSION}`;
 const VENDOR_CACHE = `acappella-vendor-${CACHE_VERSION}`;
 
@@ -60,6 +60,20 @@ self.addEventListener('fetch', (event) => {
         return fetch(req).then((res) => {
           const clone = res.clone();
           caches.open(VENDOR_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // 1-2) 피아노 샘플(첫음 듣기): 한 번 받으면 기기에 저장해 두고 오프라인에서도 사용 (cache-first)
+  if (req.url.startsWith('https://tonejs.github.io/audio/salamander/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res.ok) { const clone = res.clone(); caches.open(VENDOR_CACHE).then((cache) => cache.put(req, clone)).catch(() => {}); }
           return res;
         });
       })
