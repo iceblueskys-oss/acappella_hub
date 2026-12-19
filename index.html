@@ -2035,6 +2035,38 @@
       out.connect(dest);
     }
 
+    // 🎹 진짜 피아노 녹음(Salamander Grand Piano, Alexander Holm, CC BY 3.0)을 쓰는 첫음 소리.
+    // 3반음 간격으로 녹음된 파일 중 가장 가까운 것을 골라 속도를 살짝 맞춰 씁니다. 파일은 필요할 때 받아서 기기에 저장해 두고,
+    // 아직 못 받았거나 오프라인이면 위의 합성 소리로 대신 냅니다.
+    const PIANO_SAMPLE_BASE = 'https://tonejs.github.io/audio/salamander/';
+    const pianoBuf = {};
+    const pianoLoading = {};
+    function pianoSampleFor(freq) {
+      const midi = 69 + 12 * Math.log2(freq / 440);
+      let sm = Math.round((midi - 24) / 3) * 3 + 24;
+      sm = Math.max(24, Math.min(84, sm));
+      return { sm, rate: Math.pow(2, (midi - sm) / 12) };
+    }
+    function pianoSampleName(sm) {
+      const n = ['C', 'Ds', 'Fs', 'A'][((sm - 24) % 12) / 3];
+      return n + (Math.floor(sm / 12) - 1);
+    }
+    function loadPianoSample(sm) {
+      if (pianoBuf[sm] || pianoLoading[sm]) return;
+      pianoLoading[sm] = true;
+      fetch(PIANO_SAMPLE_BASE + pianoSampleName(sm) + '.mp3')
+        .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((res, rej) => getAudioContext().decodeAudioData(ab, res, rej)))
+        .then(buf => { pianoBuf[sm] = buf; })
+        .catch(() => { delete pianoLoading[sm]; });
+    }
+    function preloadPianoForNotes(names) {
+      (names || []).forEach(n => {
+        const f = n && noteFrequencies[String(n).trim().toUpperCase()];
+        if (f) loadPianoSample(pianoSampleFor(f).sm);
+      });
+    }
+
     function playNote(noteName, when, dur = 1.8, vol = 0.35, sustain = false) {
       if (!noteName) return;
       const clean = noteName.trim().toUpperCase();
@@ -2043,7 +2075,24 @@
 
       const ctx = getAudioContext();
       const t0 = (typeof when === 'number') ? when : ctx.currentTime;
-      schedulePianoNote(ctx, ctx.destination, freq, t0, dur, vol * 1.5);
+      const ps = pianoSampleFor(freq);
+      const buf = pianoBuf[ps.sm];
+      if (!buf) {
+        loadPianoSample(ps.sm);
+        schedulePianoNote(ctx, ctx.destination, freq, t0, dur, vol * 1.5);
+        return;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = ps.rate;
+      const g = ctx.createGain();
+      const peak = Math.min(1, vol * 2.4);
+      g.gain.setValueAtTime(peak, t0);
+      g.gain.setValueAtTime(peak, t0 + Math.max(0.05, dur - 0.1));
+      g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.3);
+      src.connect(g); g.connect(ctx.destination);
+      src.start(t0);
+      src.stop(t0 + dur + 0.35);
     }
 
     // 🎼 첫음 듣기: 피아노로 파트별 첫음을 하나씩 차례로 짚어 주듯, 베이스부터 소프라노까지 한 음씩 따로 울립니다.
@@ -2901,6 +2950,7 @@
       });
 
       if (hasAnyPitch) {
+        preloadPianoForNotes(parts.map(p => song.notes?.[p]).filter(Boolean).map(n => shiftNote(n, firstNoteShift)));
         const chordBtn = document.createElement('button');
         chordBtn.className = 'btn-gold';
         chordBtn.id = 'firstNotesBtn';
@@ -3943,8 +3993,17 @@
     if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleRefit);
 
     // 🔍 악보 집중 모드 켜기/끄기 (켜면 메뉴가 모두 숨고, 우상단 버튼으로 다시 나옵니다)
+    let audioCollapsedBeforeFocus = null;
     function setFocusMode(on) {
       document.body.classList.toggle('focus-mode', on);
+      // 악보만 보기에서도 플레이어는 얇게 접어서 보여 줍니다. (나오면 원래 상태로 복귀)
+      if (on) {
+        audioCollapsedBeforeFocus = audioBar.classList.contains('collapsed');
+        audioBar.classList.add('collapsed');
+      } else if (audioCollapsedBeforeFocus !== null) {
+        audioBar.classList.toggle('collapsed', audioCollapsedBeforeFocus);
+        audioCollapsedBeforeFocus = null;
+      }
       scheduleRefit();
     }
     document.getElementById('focusToggleBtn').onclick = () => setFocusMode(true);
